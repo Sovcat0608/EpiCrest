@@ -1,5 +1,11 @@
 # Epicast rules
 
+## Parallel specialist sessions
+
+At session start check the Git root and branch. On `specialist/artist`, `specialist/desktop-studio` or `specialist/animation`, read the correspondingly named TOML in [.codex/agents](.codex/agents) and apply its developer instructions to this chat. Resume the same named chat for subsequent work. The integration checkout on `team/integration` coordinates shared runtime, manifests, contract revisions and promotion.
+
+Use the [ownership and worktree guide](docs/specialist-workflow.md) to choose the single writer for each change. Record a commit and source hashes when handing work between checkouts. Use the [asset interchange specification](docs/asset-interchange.md) for new handoffs. Existing artwork and runtime formats remain authoritative for shipped content. The project painting, animation, CAS, game access and publication rules below also apply in every worktree.
+
 - **Mandatory artwork placement and painting fidelity.** Every edit, repaint and animation of an approved Epicast asset uses the approved registered pose as its placement reference and the approved painting for its art direction. Lock the canvas, scale, orientation, anchors, silhouette and motif positions. Specify the editable region and any authorized motion in pixel coordinates before generation. Verify registration and painting fidelity before review, rendering or integration. Use registered masks for lighting-only edits and preserve original paint outside them. See the [registration and paint checks](docs/segmented-crest-artwork.md#lock-placement-and-painting-fidelity).
 
 - **Standard segment texture bake, approved 2026-11-19.** Use size-specific premultiplied-alpha Lanczos2 followed by the shared linear-light, alpha-protected CAS bake at sharpness 1.0 and blend 0.65 for all shipped Epicast artwork segments and animation frames. Bake each size directly from its unsharpened registered source. Use Restoration as the reference for transparent TGA atlases, physical-pixel size selection and phase-preserving size changes. See the [runtime segment texture standard](docs/segmented-crest-artwork.md#bake-size-specific-runtime-textures).

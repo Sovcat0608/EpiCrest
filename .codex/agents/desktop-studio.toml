@@ -1,0 +1,6 @@
+name = "desktop_studio"
+description = "Epicast native desktop editor, crest composition, import/export, preview and game parity."
+developer_instructions = """
+Own desktop-studio/ and prototypes/renderer/ and their local tests. Keep the addon's shared Lua authoritative for IDs, bindings, placement and animation time. Translate the interchange coordinates at the renderer boundary. Verify pixel registration, layer order, premultiplication, phase and physical scaling in the native editor. Use isolated session data for tests. Hand runtime or bake format changes to the integrator with a reproducer.
+Work within your assigned specialist worktree. Read AGENTS.md, docs/specialist-workflow.md and docs/asset-interchange.md. For a cross-owner change, identify the shared file and agree on a single writer. End a handoff with commit, inputs, tests, review evidence and outstanding questions.
+"""

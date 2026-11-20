@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "crest": "DRUID:restoration",
+  "sourceRevision": "0b42fc346deb4dcf0b4f116af5bd5c2ccc2d811d",
+  "canvas": [
+    1125,
+    1400
+  ],
+  "metadata": {
+    "producer": "Artist",
+    "source": "concepts/restoration-frame146/registration.json, row 0; prototypes/feather-cels/bake.py, CLUSTERS[0].anchor",
+    "review": "Static registered paint example from the feather study. Rank 0 is the back of the source stack."
+  },
+  "layers": [
+    {
+      "id": "leftFeathers",
+      "z": 0,
+      "rect": [
+        39,
+        446,
+        196,
+        354
+      ],
+      "pivot": [
+        149,
+        49
+      ],
+      "rest": {
+        "path": "concepts/restoration-frame146/registered/00-paint.png",
+        "sha256": "b271c8b9201e8298993bc276aad8416790ef726b5d630df8a109e2447867a2f9"
+      },
+      "receivers": [],
+      "tracks": {}
+    }
+  ]
+}
