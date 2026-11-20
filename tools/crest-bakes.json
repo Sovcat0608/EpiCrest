@@ -473,7 +473,7 @@
         "azimuth": 0,
         "behavior": "bound",
         "binding": {
-          "duration": 1,
+          "duration": 2,
           "intro": false,
           "introDuration": 0.5,
           "kind": "success",
@@ -1383,6 +1383,15 @@
               }
             ],
             "spell": "rejuvenation"
+          },
+          {
+            "mappings": [
+              {
+                "kind": "success",
+                "state": "impact"
+              }
+            ],
+            "spell": "Swiftmend"
           }
         ]
       },

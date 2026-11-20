@@ -11,6 +11,7 @@ local bank = E.ClassBank(EpicastDB)
 bank.configured = true
 bank.active.restoration = true
 bank.active.balance = true
+bank.slots.restoration.size = 100/1.5 -- select the 288-pixel bank for this paging test
 Mock.event("ADDON_LOADED", "Epicast")
 bank = E.ClassBank(EpicastDB)
 local config = bank.slots.restoration
@@ -39,7 +40,7 @@ assert(idle.cel == 0 and idle.page == idle.pages[1])
 
 tick(.625)
 local oldPage = idle.page
-config.size, config.flip = 175, true
+config.size, config.flip = 175/1.5, true
 E.Apply()
 assert(idle.cel == 5 and idle.page ~= oldPage and idle.bank == E.RestorationIdleBanks[480])
 assert(idle.page.texture:match("CASSize480Page03%.tga$") and not oldPage:IsShown())
@@ -62,7 +63,7 @@ config.effects = true
 E.Apply()
 assert(idle.cel == 6 and state.hover.playing)
 for _, pair in ipairs({{75,192},{100,288},{150,384},{190,480},{225,576},{275,660},{75,192}}) do
-    config.size = pair[1]
+    config.size = pair[1]/1.5
     E.Apply()
     assert(idle.cel == 6 and idle.bank == E.RestorationIdleBanks[pair[2]])
     assert(idle.pages[idle.bank.count].texture and not (idle.pages[idle.bank.count+1] or {}).texture)

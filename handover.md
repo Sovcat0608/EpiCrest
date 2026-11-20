@@ -1,5 +1,9 @@
 # Epicast handover
 
+## Desktop Studio rendering and spell simulation
+
+The desktop workspace reads spell icons, rank-specific base timers and interface artwork from the installed Forever archive. Game scale can import a current placement measurement from the same crest in WoW. Its per-effect comparison reports center and viewport-size differences in physical pixels. The desktop GPU path submits the effect and artwork on the same tick, explicitly restarts repeated sequences and uses the addon's ModelScene lighting. The integration check exercises two Healing Touch casts and reads back both impact targets. A live client measurement is still needed to establish visual parity for a particular effect. See [desktop Studio](desktop-studio/README.md).
+
 ## Rejuvenation Channel opening
 
 The preview and addon source use 12 moving Start poses over 500 ms. The registered fan starts at the exact Idle paint and shadow, picks up the approved Channel sway on the second cel and builds its emission on that moving silhouette. Hold continues at the 13th pose of the 32-frame loop. An interruption during Start retraces the displayed entry poses to rest. The source tip travels about 23 px during entry, compared with 3 px in segments.7. Installed segments.8 in WoW Forever. All 352 files matched the package. The verified rollback covers 55 replacements and one addition in artifacts/install-20261120-094337/. SavedVariables were untouched. Use /reload for the initial test, with a full restart if old textures persist.

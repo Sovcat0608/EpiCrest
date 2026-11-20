@@ -7,6 +7,7 @@ struct StudioLayer {
     std::shared_ptr<EpicastCamera> camera = std::make_shared<EpicastCamera>();
     HFrameBuffer target;
     int width = 0, height = 0;
+    int requestedWidth = 0, requestedHeight = 0;
     float opacity = 0, desaturation = 0;
 };
 std::map<int, StudioLayer> studioLayers;
@@ -39,12 +40,36 @@ EMSCRIPTEN_KEEPALIVE int studioCreate(int fileID) {
     int id=studioNext++; StudioLayer layer;layer.scene=std::make_shared<M2Scene>(apiContainer,fileID,-1);studioLayers.emplace(id,std::move(layer));return id;
 }
 EMSCRIPTEN_KEEPALIVE void studioRemove(int id) { studioLayers.erase(id); }
+EMSCRIPTEN_KEEPALIVE void studioTargetSize(int id, int width, int height) {
+    auto it = studioLayers.find(id);
+    if (it != studioLayers.end()) {
+        it->second.requestedWidth = std::max(1,width);
+        it->second.requestedHeight = std::max(1,height);
+    }
+}
+// Hand an already-rendered effect surface to the desktop atlas compositor.
+// This is a GPU texture reference in the same context, never a pixel readback.
+EMSCRIPTEN_KEEPALIVE void studioShareTarget(int id) {
+    auto layer = studioLayers.find(id);
+    GLuint name = 0;
+    if (layer != studioLayers.end() && layer->second.target) {
+        auto texture = std::static_pointer_cast<GTextureGL33>(layer->second.target->getAttachment(0));
+        name = texture->epicastTextureID();
+    }
+    EM_ASM({ Module['desktopTarget'] = GL.textures[$0] || null; }, name);
+}
 EMSCRIPTEN_KEEPALIVE void studioConfigure(int id,const float* values,float opacity,float desaturation) {
     auto it=studioLayers.find(id);if(it==studioLayers.end())return;
     it->second.camera->configure(values);it->second.opacity=opacity;it->second.desaturation=desaturation;
 }
 EMSCRIPTEN_KEEPALIVE void studioAnimation(int id,int animation) {
     auto it=studioLayers.find(id);if(it!=studioLayers.end())it->second.scene->setAnimationId(animation);
+}
+EMSCRIPTEN_KEEPALIVE void desktopSequence(int id, int animation) {
+    auto it = studioLayers.find(id);
+    if (it == studioLayers.end()) return;
+    it->second.scene->epicastUILight = true;
+    it->second.scene->epicastRestart(animation);
 }
 EMSCRIPTEN_KEEPALIVE void studioDebug(int id,float* values) {
     for(int i=0;i<8;i++)values[i]=0;values[0]=-1;
@@ -67,17 +92,23 @@ EMSCRIPTEN_KEEPALIVE void studioFrame(double delta,int width,int height) {
     HFrameScenario scenario=std::make_shared<FrameScenario>();std::vector<HDrawStage> dependencies;
     for(auto& entry:studioLayers) {
         auto& layer=entry.second;
-        if(!layer.target||layer.width!=width||layer.height!=height) {
-            layer.width=width;layer.height=height;
-            layer.target=apiContainer->hDevice->createFrameBuffer(width,height,{ITextureFormat::itRGBA},ITextureFormat::itDepth32,1,-1);
+        int targetWidth=layer.requestedWidth?layer.requestedWidth:width;
+        int targetHeight=layer.requestedHeight?layer.requestedHeight:height;
+        if(!layer.target||layer.width!=targetWidth||layer.height!=targetHeight) {
+            layer.width=targetWidth;layer.height=targetHeight;
+            layer.target=apiContainer->hDevice->createFrameBuffer(targetWidth,targetHeight,{ITextureFormat::itRGBA},ITextureFormat::itDepth32,1,-1);
         }
         auto matrices=layer.camera->getCameraMatrices(1,1,.01,100);
         auto cull=scenario->addCullStage(matrices,layer.scene);
         auto update=scenario->addUpdateStage(cull,delta*1000.0,matrices);
-        auto draw=scenario->addDrawStage(update,layer.scene,matrices,dependencies,true,{{0,0},{width,height}},true,false,mathfu::vec4(0,0,0,0),layer.target);
+        auto draw=scenario->addDrawStage(update,layer.scene,matrices,dependencies,true,{{0,0},{targetWidth,targetHeight}},true,false,mathfu::vec4(0,0,0,0),layer.target);
         dependencies={draw};
     }
-    if(!studioLayers.empty())sceneComposer->draw(scenario);
+    if(!studioLayers.empty()){
+        auto device=std::static_pointer_cast<GDeviceGL33>(apiContainer->hDevice);
+        if(device->epicastImmediate)sceneComposer->epicastDrawCurrent(scenario);
+        else sceneComposer->draw(scenario);
+    }
     studioInitComposite();
     glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glDisable(GL_CULL_FACE);
     glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT);
@@ -91,5 +122,8 @@ EMSCRIPTEN_KEEPALIVE void studioFrame(double delta,int width,int height) {
     }
     glBindVertexArray(0);glUseProgram(0);glBindTexture(GL_TEXTURE_2D,0);glDepthMask(GL_TRUE);
     apiContainer->hDevice->reset();glfwSwapBuffers(window);
+}
+EMSCRIPTEN_KEEPALIVE void desktopSyncFrames() {
+    std::static_pointer_cast<GDeviceGL33>(apiContainer->hDevice)->epicastImmediate=true;
 }
 }

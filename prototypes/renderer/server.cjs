@@ -5,15 +5,17 @@ const root=path.resolve(__dirname,'../..');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 function chunks(b){const out=new Map();for(let p=0;p<b.length;){if(p+8>b.length)throw Error('Truncated chunk');const tag=b.toString('ascii',p,p+4),n=b.readUInt32LE(p+4);p+=8;if(p+n>b.length)throw Error('Invalid chunk');out.set(tag,b.subarray(p,p+n));p+=n;}return out;}
 function describe(raw){const c=chunks(raw),b=c.get('MD21');if(!b||b.toString('ascii',0,4)!=='MD20')throw Error('Expected M2');const sequences=[];for(let i=0,n=b.readUInt32LE(28),p=b.readUInt32LE(32);i<n;i++,p+=64)sequences.push({id:b.readUInt16LE(p),variation:b.readUInt16LE(p+2),duration:b.readUInt32LE(p+4)});return {sha256:hash(raw),version:b.readUInt32LE(4),vertices:b.readUInt32LE(60),ribbons:b.readUInt32LE(288),particles:b.readUInt32LE(296),sequences,bounds:[160,164,168,172,176,180].map(o=>b.readFloatLE(o))};}
-function createServer({game=process.env.EPICAST_GAME_ROOT||'D:/World of Warcraft',port=4318,profile}={}){
+function createServer({game=process.env.EPICAST_GAME_ROOT||'D:/World of Warcraft',port=4318,profile,desktop=false}={}){
  const renderer=require('./native/build-manifest.cjs').verify();
  const casc=new LocalCASC(game),catalog=JSON.parse(fs.readFileSync(path.join(root,'tools/forever-effects.json')));
  const studio=require('./studio-data.cjs').studioData(profile),allowed=new Set(catalog.allowed),entries=new Map(studio.catalog.map(e=>[e.id,e]));
- if(casc.build.Version!==catalog.version||casc.config.root!==catalog.rootKey){casc.close();throw Error('Local client build differs from inspected Epicast catalogue; inspect before testing.');}
+ // Desktop sessions keep the shipped ID allowlist and revalidate each selected
+ // model and its dependency closure against the active local Forever archive.
+ if(!desktop&&(casc.build.Version!==catalog.version||casc.config.root!==catalog.rootKey)){casc.close();throw Error('Local client build differs from inspected Epicast catalogue; inspect before testing.');}
  const restoration=JSON.parse(fs.readFileSync(path.join(root,'tools/crest-bakes.json')))['DRUID:restoration'];
  const arcane=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/arcane-beta13.json')));
  const testIDs=new Set([166694,166602,1519919,166009,5054328,1699091]);
- const models=new Map([...restoration,...arcane].filter(row=>testIDs.has(row.fileID)).map(row=>[row.fileID,row]));
+ const models=new Map([...(restoration.effects||restoration),...arcane].filter(row=>testIDs.has(row.fileID)).map(row=>[row.fileID,row]));
  const permitted=new Set(),cache=new Map(),assetLog=[],failures=[],metadata={};
  let cacheBytes=0;
  function read(id){if(cache.has(id)){const b=cache.get(id);cache.delete(id);cache.set(id,b);return b;}const b=casc.read(id);if(b.length>128*1024*1024)throw Error('Asset exceeds local preview memory limit');while(cacheBytes+b.length>128*1024*1024&&cache.size){const key=cache.keys().next().value;cacheBytes-=cache.get(key).length;cache.delete(key);}cache.set(id,b);cacheBytes+=b.length;assetLog.push({id,bytes:b.length,sha256:hash(b)});if(assetLog.length>2000)assetLog.shift();return b;}
@@ -24,7 +26,7 @@ function createServer({game=process.env.EPICAST_GAME_ROOT||'D:/World of Warcraft
   function visit(key){if(!key||permitted.has(key)||pending.has(key))return;pending.add(key);const b=read(key);if(!['MD21','SKL1'].includes(b.toString('ascii',0,4)))return;const c=chunks(b);for(const tag of ['SFID','TXID','BFID','SKID']){const a=c.get(tag);if(a)for(let p=0;p<a.length;p+=4)visit(a.readUInt32LE(p));}const a=c.get('AFID');if(a)for(let p=4;p<a.length;p+=8)visit(a.readUInt32LE(p));const parent=c.get('SKPD');if(parent)visit(parent.readUInt32LE(8));}
   visit(id);for(const key of pending)permitted.add(key);
  }
- for(const [id,row]of models){if(!catalog.allowed.includes(id))throw Error('Effect not in Forever allowlist: '+id);dependencies(id);metadata[id]={...describe(read(id)),name:row.name};}
+ if(!desktop)for(const [id,row]of models){if(!catalog.allowed.includes(id))throw Error('Effect not in Forever allowlist: '+id);dependencies(id);metadata[id]={...describe(read(id)),name:row.name};}
  function model(id){
   if(!allowed.has(id)||!entries.has(id)||id===166046)throw Error('Effect unavailable in Forever');
   const entry=entries.get(id),m=metadata[id]||describe(read(id));
@@ -36,7 +38,7 @@ function createServer({game=process.env.EPICAST_GAME_ROOT||'D:/World of Warcraft
  }
  const preset=(key,title,rows,ids,art,w,h)=>({key,title,art:'/art/'+art,width:w,height:h,layers:ids.map(id=>({...rows.find(r=>r.fileID===id),metadata:metadata[id]}))});
  const config={build:casc.build.Version,root:casc.config.root,renderer,metadata,presets:[
-  preset('restoration','Restoration',restoration,[166694,166602,1519919],'DruidRestorationCASSize480.tga',480,640),
+  preset('restoration','Restoration',restoration.effects||restoration,[166694,166602,1519919],'DruidRestorationCASSize480.tga',480,640),
   preset('arcane','Arcane',arcane,[166009,5054328,1699091],'MageRebootArcaneCASSize480.tga',480,480)
  ]};
  const publicFiles=new Map(['index.html','lab.html','app.js','style.css','studio.css','studio.js','studio-state.js','studio-preview.js','studio-engine.html','studio-engine.js','projection.js','effect.html','effect.js','vendor/project.js','vendor/project.wasm','vendor/project.data'].map(p=>['/'+p,path.join(__dirname,p)]));
@@ -44,14 +46,35 @@ function createServer({game=process.env.EPICAST_GAME_ROOT||'D:/World of Warcraft
  publicFiles.set('/studio.html',path.join(__dirname,'studio.html'));
  for(const ext of ['js','wasm','data'])publicFiles.set('/vendor/upstream/project.'+ext,path.join(__dirname,'vendor/project.'+ext));
  const artFiles=new Map(studio.crests.filter(p=>p.art).map(p=>[p.art,path.join(root,'Media',p.art.split('/').pop())]));
+ if(desktop){
+  for(const name of ['viewport.html','viewport.js'])publicFiles.set('/desktop/'+name,path.join(root,'desktop-studio',name));
+  for(const name of Object.keys(require('../../tools/media-manifest.json')))
+   artFiles.set('/'+name,path.join(root,name));
+ }
  const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.tga':'application/octet-stream'};
+ let clientSpells,spellDataError;
+ if(desktop){
+  try{clientSpells=require('../../desktop-studio/client-spells.cjs').spellData(casc);}
+  catch(e){spellDataError=e.message;}
+ }
  const server=http.createServer((req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');res.setHeader('Cross-Origin-Resource-Policy','same-origin');
-  if(!['127.0.0.1:'+port,'localhost:'+port].includes(req.headers.host)){res.writeHead(403).end('Localhost only');return;}
-  if(req.headers.origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(req.headers.origin)){res.writeHead(403).end('Same origin only');return;}
+  const boundPort=server.address().port;
+  if(!['127.0.0.1:'+boundPort,'localhost:'+boundPort].includes(req.headers.host)){res.writeHead(403).end('Localhost only');return;}
+  if(req.headers.origin&&!['http://127.0.0.1:'+boundPort,'http://localhost:'+boundPort].includes(req.headers.origin)){res.writeHead(403).end('Same origin only');return;}
   if(req.method!=='GET'){res.writeHead(405).end('Read only');return;}
   const u=new URL(req.url,'http://127.0.0.1:'+port);
   try{
+   if(desktop && u.pathname==='/api/spell'){
+    res.setHeader('Content-Type','application/json');
+    const spell=u.searchParams.has('id')?clientSpells?.spells.get(Number(u.searchParams.get('id'))):clientSpells?.byName.get((u.searchParams.get('name')||'').trim().toLowerCase());
+    res.end(JSON.stringify(spell || {unavailable:spellDataError||'Spell absent from public client tables'}));return;
+   }
+   if(desktop && u.pathname==='/api/interface'){
+    const id=Number(u.searchParams.get('id'));
+    if(!clientSpells?.assets.has(id)&&!require('../../desktop-studio/client-spells.cjs').uiIDs.includes(id)){res.writeHead(403).end();return;}
+    res.setHeader('Content-Type','application/octet-stream');res.end(read(id));return;
+   }
    if(u.pathname==='/api/config'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(config));return;}
    if(u.pathname==='/api/studio'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({...studio,build:casc.build.Version}));return;}
    if(u.pathname==='/api/model'){const id=Number(u.searchParams.get('id'));if(!Number.isSafeInteger(id)||!allowed.has(id)){res.writeHead(403).end('Outside Forever catalogue');return;}res.setHeader('Content-Type','application/json');try{res.end(JSON.stringify(model(id)));}catch(e){res.writeHead(422).end(JSON.stringify({error:e.message}));}return;}
@@ -64,7 +87,7 @@ function createServer({game=process.env.EPICAST_GAME_ROOT||'D:/World of Warcraft
   }catch(e){failures.push({url:u.pathname,error:e.message});res.writeHead(500).end(e.message);}
  });
  server.on('close',()=>casc.close());
- return {server,config,port,listen:()=>new Promise(resolve=>server.listen(port,'127.0.0.1',resolve))};
+ return {server,config,port,listen:()=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',()=>{server.removeListener('error',reject);resolve();});})};
 }
 module.exports={createServer,chunks,describe};
 if(require.main===module){

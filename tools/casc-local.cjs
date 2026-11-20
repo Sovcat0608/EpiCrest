@@ -2,7 +2,7 @@
 // Format references: wowdev.wiki/CASC and Kruithne/wow.export src/js/casc.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const md5=b=>crypto.createHash('md5').update(b).digest('hex');
-function decode(b,key){
+function decode(b,key,publicPrefix=false){
  if(b.toString('ascii',0,4)!=='BLTE')throw Error('Missing BLTE');
  const h=b.readUInt32BE(4),parts=[];
  if(md5(h?b.subarray(0,h):b)!==key)throw Error('BLTE key mismatch');
@@ -11,6 +11,7 @@ function decode(b,key){
  for(let i=0;i<n;i++){
   const size=h?b.readUInt32BE(12+i*24):b.length-8,chunk=b.subarray(offset,offset+size);offset+=size;
   if(h&&md5(chunk)!==b.toString('hex',20+i*24,36+i*24))throw Error('BLTE chunk checksum');
+  if(publicPrefix && chunk[0]===69)break; // DB2 public sections precede encrypted content.
   const raw=chunk[0]===78?chunk.subarray(1):chunk[0]===90?zlib.inflateSync(chunk.subarray(1)):null;
   if(!raw)throw Error('Unsupported/encrypted BLTE block');
   if(h&&raw.length!==b.readUInt32BE(16+i*24))throw Error('BLTE chunk size');
@@ -49,12 +50,12 @@ class LocalCASC{
   }
   if(p!==r.length)throw Error('Root length mismatch');
  }
- readEncoded(key){
+ readEncoded(key,publicPrefix=false){
   const entry=this.index.get(key.slice(0,18));if(!entry)throw Error('Not locally available');
   let fd=this.handles.get(entry.index);
   if(fd===undefined){fd=fs.openSync(path.join(this.game,'Data/data','data.'+String(entry.index).padStart(3,'0')),'r');this.handles.set(entry.index,fd);}
   const b=Buffer.alloc(entry.size-30);if(fs.readSync(fd,b,0,b.length,entry.offset+30)!==b.length)throw Error('Truncated archive');
-  return decode(b,key);
+  return decode(b,key,publicPrefix);
  }
  encodingKey(key){
   const b=this.encoding,target=Buffer.from(key,'hex');let lo=0,hi=this.pages-1,best=-1;

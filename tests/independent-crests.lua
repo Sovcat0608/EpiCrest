@@ -17,7 +17,7 @@ legacy.sets.edge.enabled=true;legacy.sets.edge.size=150;legacy.sets.edge.x=33;le
 local before=E.Copy(legacy);local db=E.Normalize(legacy);local d=db.content.classes.DRUID
 assert(equal(legacy,before)and db.version==6 and db.sets==nil and E.SwapRoles==nil and E.DisplaySides==nil)
 near(d.slots.balance.size,100);near(d.slots.restoration.size,162.5)
-local wb=E.GetCapGeometry(d.slots.balance,false);local wr=E.GetCapGeometry(d.slots.restoration,false)
+local wb=E.GetLegacyCapGeometry(d.slots.balance,false);local wr=E.GetLegacyCapGeometry(d.slots.restoration,false)
 near(d.slots.restoration.x,70-wb/2-105+12);near(d.slots.balance.x,70+wr/2+105-18)
 near(d.slots.restoration.y,45);near(d.slots.balance.y,28)
 local freshDruid=E.Normalize(nil).content.classes.DRUID.slots

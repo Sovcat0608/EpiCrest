@@ -401,6 +401,31 @@ for _,id in ipairs(leafIDs) do
  assert(not leaf.action:IsShown() and leaf.idle:IsShown())
 end
 
+-- A crop is registered in local UI units even when the atlas and UVs stay the same.
+local originalSize,originalFlip=c.size,c.flip
+local impact={kind="impact",at=Mock.now-.25}
+face.response=impact
+local function close(a,b) assert(math.abs(a-b)<.000001,a.." ~= "..b) end
+for _,settings in ipairs({{300,false},{400,false},{350,false},{350,true},{5,true},{100,false},{400,false}}) do
+ c.size,c.flip=unpack(settings)
+ E.Apply()
+ render(live)
+ assert(face.response==impact and face.actionFrame)
+ local controller=live.restorationSegments
+ close(controller.host:GetWidth(),243*c.size/100)
+ local patch=faceRoots.treantParts[5]
+ local window=faceRoots.contacts.treant.window
+ local w,h=faceRoots.frame:GetWidth(),faceRoots.frame:GetHeight()
+ assert(patch:IsShown() and patch.SetBlockingLoadsRequestedArgs[1])
+ close(patch:GetWidth(),w*(window[3]-window[1]))
+ close(patch:GetHeight(),h*(window[4]-window[2]))
+ close(patch.point[4],w*(c.flip and 1-window[3] or window[1]))
+ close(patch.point[5],-h*window[2])
+ assert(not live.druidSister.texture:IsShown())
+end
+c.size,c.flip=originalSize,originalFlip
+E.Apply()
+
 local json=E.ExportCrestBake(c)
 assert(json:find('"version":5',1,true)and json:find('"artworkBindings"',1,true))
 EpicastSegmentTestExport=json

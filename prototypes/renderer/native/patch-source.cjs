@@ -22,7 +22,28 @@ patch('wowViewerLib/src/gapi/ogl3.3/textures/GTextureGL33.h',s=>replace(s,'    ~
 // Upstream's uniform-buffer flush assumes one scene. At a buffer boundary it
 // indexes earlier scene arrays with the current scene's index, overrunning them.
 // Flush the lexicographic [lastUploadIndx, {k,i}) range across scene arrays.
+patch('wowViewerLib/src/gapi/ogl3.3/GDeviceGL33.h',s=>replace(s,'    unsigned int getUpdateFrameNumber() override;', '    bool epicastImmediate = false;\n    unsigned int getUpdateFrameNumber() override;'));
+patch('wowViewerLib/src/engine/SceneComposer.h',s=>replace(s,'    void draw(HFrameScenario frameScenario);','    void epicastDrawCurrent(HFrameScenario scene);\n    void draw(HFrameScenario frameScenario);'));
+patch('wowViewerLib/src/engine/SceneComposer.cpp',s=>s+`
+// The desktop WASM host is single-threaded. Keep the four GPU buffer slots,
+// but cull, update and submit the selected slot in the same UI tick.
+void SceneComposer::epicastDrawCurrent(HFrameScenario scene) {
+    auto device = m_apiContainer->hDevice;
+    device->reset();
+    m_frameScenarios[device->getDrawFrameNumber()] = scene;
+    processCaches(10);
+    DoCulling();
+    DoUpdate();
+    device->beginFrame();
+    device->drawStageAndDeps(scene->getDrawStage());
+    device->commitFrame();
+    device->reset();
+    device->increaseFrameNumber();
+}
+`);
 patch('wowViewerLib/src/gapi/ogl3.3/GDeviceGL33.cpp',s=>{
+ s=replace(s,'return (m_frameNumber + 1) & 3;','return epicastImmediate ? getDrawFrameNumber() : (m_frameNumber + 1) & 3;');
+ s=replace(s,'return (m_frameNumber + 3) & 3;','return epicastImmediate ? getDrawFrameNumber() : (m_frameNumber + 3) & 3;');
  s=replace(s,'for (int x = lastUploadIndx[0]; x < bufferChunks.size(); x++) {\n                    const auto &buffersUpl = *bufferChunks[x];\n                    for (int y = lastUploadIndx[1]; (x <= k) && (y < i); y++) {','for (int x = lastUploadIndx[0]; x <= k; x++) {\n                    const auto &buffersUpl = *bufferChunks[x];\n                    const int end = x == k ? i : buffersUpl.size();\n                    for (int y = x == lastUploadIndx[0] ? lastUploadIndx[1] : 0; y < end; y++) {');
  return replace(s,'for (int y = lastUploadIndx[1]; y < buffersUpl.size(); y++) {','for (int y = x == lastUploadIndx[0] ? lastUploadIndx[1] : 0; y < buffersUpl.size(); y++) {');
 });
@@ -41,9 +62,13 @@ extern "C" {
         std::static_pointer_cast<M2Scene>(currentScene)->epicastDebug(values);
     }
 `));
-patch('wowViewerLib/src/engine/objects/scenes/m2Scene.h',s=>replace(s,'    void setAnimationId(int animationId) override {','    void epicastDebug(float* values) { m_m2Object->epicastDebug(values); }\n    void setAnimationId(int animationId) override {'));
-patch('wowViewerLib/src/engine/objects/m2/m2Object.h',s=>replace(s,'    void setAlwaysDraw(bool value) {','    void epicastDebug(float* p);\n    void setAlwaysDraw(bool value) {'));
-patch('wowViewerLib/src/engine/objects/m2/m2Object.cpp',s=>s+`\nvoid M2Object::epicastDebug(float* p) {
+patch('wowViewerLib/src/engine/objects/scenes/m2Scene.h',s=>replace(s,'    void setAnimationId(int animationId) override {','    bool epicastUILight = false;\n    void epicastRestart(int id) { m_m2Object->epicastRestart(id); }\n    void epicastDebug(float* values) { m_m2Object->epicastDebug(values); }\n    void setAnimationId(int animationId) override {'));
+patch('wowViewerLib/src/engine/objects/scenes/m2Scene.cpp',s=>replace(s,'if (config->globalLighting == EParameterSource::eM2)', 'if (epicastUILight || config->globalLighting == EParameterSource::eM2)').replace('if (ambient.Length() < 0.0001)','if (epicastUILight || ambient.Length() < 0.0001)'));
+patch('wowViewerLib/src/engine/objects/m2/m2Object.h',s=>replace(s,'    void setAlwaysDraw(bool value) {','    void epicastDebug(float* p);\n    void epicastRestart(int id);\n    void setAlwaysDraw(bool value) {'));
+patch('wowViewerLib/src/engine/objects/m2/m2Object.cpp',s=>s+`\nvoid M2Object::epicastRestart(int id) {
+        if (m_loaded && m_animationManager) m_animationManager->setAnimationId(id, true);
+    }
+    void M2Object::epicastDebug(float* p) {
         for (int i = 0; i < 8; ++i) p[i] = 0;
         if (!m_animationManager) { p[0] = -1; return; }
         m_animationManager->epicastDebug(p);
