@@ -1,8 +1,8 @@
 # Epicast 0.1.0-beta.7
 
-Repository: https://github.com/Sovcat0608/Epicast
+Repository: https://github.com/Sovcat0608/EpiCrest
 
-Release: https://github.com/Sovcat0608/Epicast/releases/tag/v0.1.0-beta.7
+Release: https://github.com/Sovcat0608/EpiCrest/releases/tag/v0.1.0-beta.7
 
 Tag: `v0.1.0-beta.7`. Type: beta prerelease. User authorized pushing and publishing on 2026-11-15. Earlier releases are retained. This release includes the development changes since beta.2: Central/Edge UI, approved Druid sisters, expanded then Forever-filtered native effect library, placeholder safeguards, and Druid Clearcasting detection.
 
