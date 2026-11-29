@@ -1,5 +1,7 @@
 # Epicast — Mage and Druid crests
 
+**Current public beta for WoW Forever:** [Core, Restoration Druid and Arcane Mage downloads](https://github.com/Sovcat0608/EpiCrest/releases/tag/v0.1.0-beta.19) and [installation instructions](distribution/README.md).
+
 [GitHub repository](https://github.com/Sovcat0608/EpiCrest) · [Releases](https://github.com/Sovcat0608/EpiCrest/releases)
 
 **0.1.0-beta.18.segments.1 · WoW Forever (16001)**
