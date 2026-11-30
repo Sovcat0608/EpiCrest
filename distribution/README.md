@@ -7,3 +7,13 @@ EpiCrest beta 19 for WoW Forever (1.60.1, interface 16001) ships three downloads
 Install Core and either or both class packs from this version. Extract each ZIP directly into `Interface/AddOns` so the folders are siblings. When upgrading from the old single-folder addon, replace its `Epicast` folder. Your existing SavedVariables keep your layout. Restart WoW after adding new addon folders and enable Core and your chosen packs.
 
 This release uses the tested 384-pixel animation tier for both crests. Restoration includes the shared spell seals used in its casts. Both child addons declare `Epicast` as a required WoW dependency.
+
+## CurseForge class packaging
+
+Push a version tag such as `v0.1.0-beta.20` after committing the optimized shipping directories and matching Core and class build versions. GitHub Actions packages Restoration and Arcane from the tagged `distribution/Epicast_Druid` and `distribution/Epicast_Mage` directories. It checks the TOCs, class registration, referenced files, texture content and the 200,000,000-byte Arcane limit, both downloaded and unpacked.
+
+Publishing the corresponding GitHub Release submits the two validated class ZIPs to CurseForge. Publish matching Core separately before releasing the class packs. Each upload declares Core (1806184) as a required dependency. Ordinary commits and draft releases do not publish. Beta 19 was submitted manually and is excluded from automatic uploads.
+
+Use **Actions → CurseForge class packs → Run workflow** with an existing release tag to test the build and check the upload credential without publishing. Configure the repository Actions secret `CURSEFORGE_API_TOKEN` with a dedicated CurseForge author upload token. The CurseForge Source tab links to GitHub. Whole-repository packaging stays disabled because this repository contains Core, both class packs and development assets.
+
+Each upload job records its CurseForge file link in its run summary. If one class fails, rerun only the failed job. After an ambiguous network error, check the project's Files page for that version before retrying. [CurseForge upload API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
