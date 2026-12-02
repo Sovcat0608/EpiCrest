@@ -1,0 +1,111 @@
+name: CurseForge class packs
+on:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to verify (no publication)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out packaging tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            distribution/package_classes.py
+          sparse-checkout-cone-mode: false
+      - name: Check out the exact tagged shipping folders
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          path: shipping
+          persist-credentials: false
+          sparse-checkout: |
+            distribution/Epicast
+            distribution/Epicast_Druid
+            distribution/Epicast_Mage
+      - name: Package and validate both classes
+        shell: bash
+        run: |
+          cp distribution/package_classes.py shipping/distribution/package_classes.py
+          for class in Druid Mage; do
+            python3 shipping/distribution/package_classes.py "$class" "$RELEASE_TAG" "output/$class"
+          done
+      - name: Retain validated class packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: class-packs
+          path: output/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  check-credential:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the upload account without submitting a file
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        run: |
+          if [[ -z "$CF_TOKEN" ]]; then
+            echo '::notice::Packaging can be tested, but publication needs CURSEFORGE_API_TOKEN.'
+            exit 0
+          fi
+          curl --silent --show-error --fail --max-time 30 \
+            -H "X-Api-Token: $CF_TOKEN" https://wow.curseforge.com/api/game/versions |
+            jq -e 'any(.[]; .name == "1.60.1")' > /dev/null
+          echo 'Authenticated with CurseForge and verified WoW Forever 1.60.1.' >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: github.event_name == 'release' && github.event.release.tag_name != 'v0.1.0-beta.19'
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - class: Druid
+            project: 1840654
+          - class: Mage
+            project: 1840658
+    concurrency:
+      group: curseforge-${{ github.event.release.tag_name }}-${{ matrix.project }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: class-packs
+          path: output
+      - name: Publish the verified class ZIP
+        shell: bash
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          CLASS: ${{ matrix.class }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          : "${CF_TOKEN:?Set the CURSEFORGE_API_TOKEN Actions secret before publishing.}"
+          dir="output/$CLASS"
+          zip="$dir/Epicast_${CLASS}-${RELEASE_TAG#v}.zip"
+          test -s "$zip"
+          receipt=$(curl --silent --show-error --fail-with-body --max-time 600 \
+            -H "X-Api-Token: $CF_TOKEN" \
+            -F "metadata=<$dir/metadata.json" -F "file=@$zip;type=application/zip" \
+            "https://wow.curseforge.com/api/projects/$PROJECT/upload-file")
+          file_id=$(jq -er '.id | numbers | select(. > 0)' <<< "$receipt")
+          echo "$CLASS submitted: https://authors.curseforge.com/#/projects/$PROJECT/files/$file_id" >> "$GITHUB_STEP_SUMMARY"

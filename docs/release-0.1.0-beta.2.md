@@ -1,8 +1,8 @@
 # Epicast 0.1.0-beta.2
 
-Repository: https://github.com/Sovcat0608/Epicast
+Repository: https://github.com/Sovcat0608/EpiCrest
 
-Release: https://github.com/Sovcat0608/Epicast/releases/tag/v0.1.0-beta.2
+Release: https://github.com/Sovcat0608/EpiCrest/releases/tag/v0.1.0-beta.2
 
 Tag: `v0.1.0-beta.2`. Type: beta prerelease. The user authorized the source push and publication on 2026-11-15. The previous beta.1 release is retained.
 

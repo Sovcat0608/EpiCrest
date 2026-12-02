@@ -1,6 +1,6 @@
 # Epicast 0.1.0-beta.1
 
-GitHub repository: https://github.com/Sovcat0608/Epicast
+GitHub repository: https://github.com/Sovcat0608/EpiCrest
 
 Release tag: `v0.1.0-beta.1`. Release type: beta prerelease.
 

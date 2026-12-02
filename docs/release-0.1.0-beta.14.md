@@ -1,6 +1,6 @@
 # Epicast 0.1.0-beta.14
 
-Published: https://github.com/Sovcat0608/Epicast/releases/tag/v0.1.0-beta.14 — **2026-11-16 18:05:15 UTC**. GitHub reports prerelease=true and draft=false. The annotated tag resolves to source commit `0103ec4e7c67eb619eb4cbe744ebb71d7d304a54`; all81 packaged sources match that commit. Both uploaded asset sizes and GitHub SHA256 digests match the local ZIP/checksum. Publication receipts are in ignored `artifacts/publish-beta14/`.
+Published: https://github.com/Sovcat0608/EpiCrest/releases/tag/v0.1.0-beta.14 — **2026-11-16 18:05:15 UTC**. GitHub reports prerelease=true and draft=false. The annotated tag resolves to source commit `0103ec4e7c67eb619eb4cbe744ebb71d7d304a54`; all81 packaged sources match that commit. Both uploaded asset sizes and GitHub SHA256 digests match the local ZIP/checksum. Publication receipts are in ignored `artifacts/publish-beta14/`.
 
 Built and installed 2026-11-16. The user accepted the installed build and requested GitHub publication. Release tag: `v0.1.0-beta.14`; release type: beta prerelease. The last verified local installation is beta.14; no reinstall or SavedVariables access was performed for publication.
 

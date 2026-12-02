@@ -1,0 +1,31 @@
+## Interface: 16001
+## Title: Epicast
+## Notes: Spell crests and custom effects.
+## Author: Epicast
+## Version: 0.1.0-beta.19
+## IconTexture: Interface\AddOns\Epicast\Media\EpicastIcon.png
+## SavedVariables: EpicastDB
+
+ClassPackBootstrap.lua
+ArcaneData.lua
+MageRebootData.lua
+ClassSpecs.lua
+Model.lua
+CrestBakes.lua
+CrestEffects.lua
+IndependentLayout.lua
+Effects.lua
+NativeSmoke.xml
+NativeEffects.lua
+CooldownBuffs.lua
+CooldownVisibility.lua
+BoundEffects.lua
+AddedEffects.lua
+CrestWarmup.lua
+Resources.lua
+StudioModel.lua
+StudioRender.lua
+Options.lua
+StudioCustomLibrary.lua
+Core.lua
+CrestTest.lua
