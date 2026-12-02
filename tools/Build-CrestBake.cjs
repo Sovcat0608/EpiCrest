@@ -23,7 +23,7 @@ function validateBake(input){
  const segmented=input.version>=4;
  if(segmented&&input.crest!=='DRUID:restoration')throw Error('No segmented artwork for this crest');
  const artworkIDs=segmented?segments.map(segment=>segment.id):
-  /^(MAGE:(fire|frost|arcane)|DRUID:(balance|feral|restoration))$/.test(input.crest)?['artwork']:[];
+  /^(MAGE:(frost|arcane)|DRUID:(balance|feral|restoration))$/.test(input.crest)?['artwork']:[];
  if(input.version===1&&input.studio)throw Error('Studio requires v2');
  if(!Array.isArray(input.effects)||input.effects.length>32)throw Error('Invalid layer count');
  for(const row of input.effects){

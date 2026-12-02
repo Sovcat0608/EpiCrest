@@ -100,7 +100,7 @@ s.Select("fx4");s.spells.enterBinding:Click();spellRow(barrage):Click();s.spells
 assert(E.GetAddedEffects(c)[4].binding.kind=="success")
 E.CancelEffectStudio();c=E.GetEffectLibraryTarget();assert(not E.HasChanges())
 -- Waiting room is usable on an empty crest, before adding any model.
-E.SelectCrest("spells","fire");c=E.GetEffectLibraryTarget();assert(#E.GetAddedEffects(c)==0)
+E.SelectCrest("spells","frost");c=E.GetEffectLibraryTarget();assert(#E.GetAddedEffects(c)==0)
 s.filters.bound:Click();assert(not s.selectedID and s.empty:GetText()=="No bound layers"and not s.remove.enabled)
 text(s.spells.input,"1449");s.spells.add:Click();assert(#E.GetStudioState(c).spells==1 and #E.GetAddedEffects(c)==0 and not s.spells.saveBinding.enabled)
 assert(not s.spells.selected);p.tabs.library:Click();p.search:SetText("166602");p.rows[1]:Click();Mock.advance(0);assert(p.add.enabled);p.add:Click()
@@ -115,10 +115,10 @@ s.tabs.playback:Click()
 assert(not s.intro.enabled and not s.outro.enabled and row.animation==0)
 s.test:Click();local previewFX=p.crestPreview.addedEffectSlots[1];assert(previewFX.boundTest)
 assert(previewFX.nativeSmoke.slots[1].scene:GetParent()==p.crestPreview.frame)
-local live=E.GetEntry("spells","fire");for _,fx in ipairs(live.addedEffectSlots or{})do assert(not fx.boundTest)end
+local live=E.GetEntry("spells","frost");for _,fx in ipairs(live.addedEffectSlots or{})do assert(not fx.boundTest)end
 s.stop:Click();assert(not previewFX.boundTest)
 -- Save a bound effect from Placement, then compare both renderers on a real spell signal.
-E.SetCrestEnabled(E.draft,"spells","fire",true);E.Apply()
+E.SetCrestEnabled(E.draft,"spells","frost",true);E.Apply()
 s.tabs.placement:Click();s.inputs.trailOpacity.slider.Slider:SetValue(28);Mock.advance(0)
 assert(previewFX.nativeSmoke.slots[1].scene:GetAlpha()==.28)
 p.saveAll:Click();c=E.GetEffectLibraryTarget();row=E.GetAddedEffects(c)[1]
@@ -160,8 +160,8 @@ s.tabs.placement:Click();s.Select("artwork");assert(not s.remove.enabled and not
 text(s.inputs.trailOpacity,"43");Mock.advance(0);assert(E.GetStudioState(c).artwork.artwork.opacity==100 and art.host:GetAlpha()==.43)
 s.inputs.trailOpacity:emit("OnEnterPressed");assert(E.GetStudioState(c).artwork.artwork.opacity==43 and art.host:GetAlpha()==.43)
 s.enabled:Click();assert(art.host:GetAlpha()==0);s.enabled:Click();assert(art.host:GetAlpha()==.43)
-s.Select(id);text(s.inputs.trailX,"31");E.SelectCrest("spells","frost");assert(E.GetAddedEffects(c)[1].trailX==31 and #E.GetAddedEffects(E.GetEffectLibraryTarget())==0)
-E.SelectCrest("spells","fire");c=E.GetEffectLibraryTarget();s.Select(id);text(s.inputs.trailX,"invalid");E.SelectCrest("spells","frost");assert(E.editorSide=="fire")
+s.Select(id);text(s.inputs.trailX,"31");E.SelectCrest("spells","fire");assert(E.GetAddedEffects(c)[1].trailX==31 and #E.GetAddedEffects(E.GetEffectLibraryTarget())==0)
+E.SelectCrest("spells","frost");c=E.GetEffectLibraryTarget();s.Select(id);text(s.inputs.trailX,"invalid");E.SelectCrest("spells","fire");assert(E.editorSide=="frost")
 s.inputs.trailX:emit("OnEscapePressed");assert(not s.inputs.trailX.dirty)
 -- Add/remove/reorder does not remap selected/bound/motion identities.
 p.tabs.library:Click();p.search:SetText("166009");p.rows[1]:Click();Mock.advance(0);p.add:Click()
@@ -180,17 +180,17 @@ assert(not E.AddStudioSpell(E.GetEffectLibraryTarget(),"1449"))
 local resourceSlot=p.crestPreview.addedEffectSlots[1].nativeSmoke.slots[1]
 assert(resourceSlot.scene:GetAlpha()>0)
 p.crestPreview.addedEffectSlots[1].nativeWanted=false;Mock.event("UNIT_HEALTH","player");assert(resourceSlot.scene:GetAlpha()==0)
-E.SelectCrest("spells","fire");c=E.GetEffectLibraryTarget();s.Select(second)
+E.SelectCrest("spells","frost");c=E.GetEffectLibraryTarget();s.Select(second)
 Mock.combat=true;Mock.event("PLAYER_REGEN_DISABLED");assert(not p.add.enabled and not p.saveAll.enabled and not s.enabled.enabled and not s.lock.enabled and not s.spells.saveBinding.enabled)
 local old=E.Copy(E.GetAddedEffects(c));s.enabled:Click();s.lock:Click();p.tabs.library:Click();assert(eq(old,E.GetAddedEffects(c)))
 Mock.combat=false;Mock.event("PLAYER_REGEN_ENABLED");Mock.advance(0)
 p.close:Click();assert(not p:IsShown()and not p.crestPreview.frame:IsShown());for _,fx in ipairs(p.crestPreview.addedEffectSlots)do assert(not fx.boundConfig and not fx.nativeWanted and not fx.nativeSmoke.slots[1].scene:IsShown())end
-E.panel:Hide();assert(#E.GetAddedEffects(E.GetSide(EpicastDB,"spells","fire"))==0 and eq(saved,EpicastDB))
+E.panel:Hide();assert(#E.GetAddedEffects(E.GetSide(EpicastDB,"spells","frost"))==0 and eq(saved,EpicastDB))
 -- A newly shipped v2 definition applies outside developer mode as well.
 local shipped=E.Copy(committed);local studio=shipped.studio;shipped.studio=nil
-E.CrestBakes["MAGE:fire"]={effects=shipped,studio=studio};E.authorSession=nil;E.authorDraft=nil;E.devMode=false
-assert(loadfile("CrestEffects.lua"))("Epicast",E);E.SetCrestEnabled(EpicastDB,"spells","fire",true);E.Apply()
-local installed=E.GetEntry("spells","fire");assert(E.GetAddedEffects(installed.config)[1].layerID==second and installed.mageReboot.host:GetAlpha()==.43)
+E.CrestBakes["MAGE:frost"]={effects=shipped,studio=studio};E.authorSession=nil;E.authorDraft=nil;E.devMode=false
+assert(loadfile("CrestEffects.lua"))("Epicast",E);E.SetCrestEnabled(EpicastDB,"spells","frost",true);E.Apply()
+local installed=E.GetEntry("spells","frost");assert(E.GetAddedEffects(installed.config)[1].layerID==second and installed.mageReboot.host:GetAlpha()==.43)
 assert(installed.addedEffectSlots[1].nativeSmoke.slots[1].scene:GetFrameLevel()>installed.mageReboot.host:GetFrameLevel())
 local gameEffect=installed.addedEffectSlots[1];local gameSlot=gameEffect.nativeSmoke.slots[1]
 assert(gameEffect.motionSource==installed.mageReboot)

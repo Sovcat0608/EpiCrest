@@ -10,7 +10,8 @@ E.artworks={{id="arcaneTome",name="Resource 1",width=162,height=216,pending=true
  {id="druidBalance",name="Balance",width=162,height=216,path="Interface\\AddOns\\Epicast\\Media\\DruidBalanceCASSize660.tga"},
  {id="druidFeral",name="Feral",width=162,height=216,path="Interface\\AddOns\\Epicast\\Media\\DruidFeralCASSize660.tga"},
  {id="none",name="Artwork pending",width=162,height=216,pending=true}}
-for _,spec in ipairs({"Fire","Frost","Arcane"})do
+E.artworks[#E.artworks+1]={id="mageFire",name="Fire",width=216,height=216,pending=true}
+for _,spec in ipairs({"Frost","Arcane"})do
  E.artworks[#E.artworks+1]={id="mage"..spec,name=spec,width=216,height=216,path="Interface\\AddOns\\Epicast\\Media\\MageReboot"..spec.."CASSize768.tga"}
 end
 E.DruidArtworks={moonwarden={name="Moonwarden",bounds={42,14,751,998}},groveheart={name="Groveheart",bounds={15,81,730,976}}}

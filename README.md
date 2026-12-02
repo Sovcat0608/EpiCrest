@@ -2,7 +2,7 @@
 
 **0.1.0-beta.18.segments.1 · WoW Forever (16001)**
 
-Independent artwork and native effects for spells and resources. Mages choose **Fire, Frost and Arcane** book crests; Druids choose **Balance, Feral and Restoration**. Each complete crest has gentle six-second hovering, with independently adjustable size and position.
+Independent artwork and native effects for spells and resources. Mages have **Frost and Arcane** book crests, with **Fire** reserved for a new design; Druids choose **Balance, Feral and Restoration**. Each complete crest has gentle six-second hovering, with independently adjustable size and position.
 
 The new Mage trio uses icy, molten and knotted-rope crowns with matching pendants and floating crystal accents. It replaces the earlier Mage artwork. Effects and bindings are now baked into each crest and supplied by the addon.
 

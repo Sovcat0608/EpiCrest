@@ -147,30 +147,6 @@
     "bytes": 4194322,
     "sha256": "52f27061f687b9ecd17c8f236067f52a1a9eece196b109d4c097225062354c23"
   },
-  "Media/MageRebootFireCASSize192.tga": {
-    "bytes": 262162,
-    "sha256": "1830a0eeff8f10a052c74042dd5c0084ab6018f14d727dcebb3b183da3536474"
-  },
-  "Media/MageRebootFireCASSize288.tga": {
-    "bytes": 1048594,
-    "sha256": "30598db130fd26261b1499e709878e0e102d4bae96008b02176e894968631070"
-  },
-  "Media/MageRebootFireCASSize384.tga": {
-    "bytes": 1048594,
-    "sha256": "982d99c18fc8ec260ac2855fe05a40ddc613587fd56d1792510aad179e8fbdc7"
-  },
-  "Media/MageRebootFireCASSize480.tga": {
-    "bytes": 1048594,
-    "sha256": "ba205c049375745240816064e016d2851db44601b24a85722a0acc0eb0f7ec19"
-  },
-  "Media/MageRebootFireCASSize576.tga": {
-    "bytes": 4194322,
-    "sha256": "557420a32decb504dc238f94a0c648505221c63240384518508ec1af7fc178f0"
-  },
-  "Media/MageRebootFireCASSize768.tga": {
-    "bytes": 4194322,
-    "sha256": "ffa59887ec18d20582981488963f0bb96926d2c533e7983d80c4f55dada5f04c"
-  },
   "Media/MageRebootArcaneCASSize192.tga": {
     "bytes": 262162,
     "sha256": "f61f511ec6285c64af3f20f3a98749bffa2c81b8c414539369de3e3aa21b4801"

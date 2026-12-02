@@ -1,5 +1,7 @@
 # Mage reboot — trio reviews
 
+**Current scope.** Fire is pending a fresh design. The shared master supplies only Frost (left) and Arcane (right). The trio selection below records the original beta.12 release.
+
 Created 2026-11-16 with the built-in image-generation tool. This is a new concept workstream after the user discarded the earlier Mage artwork.
 
 ## Approved for beta.12: uncorrected option 1

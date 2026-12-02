@@ -31,7 +31,7 @@ assert.ok(manifest['DRUID:restoration'],'Missing shipped Restoration bake');
 assert.equal(fs.readFileSync('CrestBakes.lua','utf8'),render(manifest),'Generated bake source is stale');
 console.log('PASS: real in-game JSON export, exact field preservation, data-only compiler/round-trip, 29 valid crest identities and invalid/placeholder/private-data rejection');
 const studio=JSON.parse(fs.readFileSync('artifacts/crest-bakes/studio-export.json','utf8'));
-validateBake(studio);assert.equal(studio.version,2);assert.equal(studio.crest,'MAGE:fire');
+validateBake(studio);assert.equal(studio.version,2);assert.equal(studio.crest,'MAGE:frost');
 assert.deepEqual(studio.studio.spells.map(s=>s.spell),['1449','Regrowth']);assert.equal(studio.studio.artwork.artwork.opacity,43);
 assert.equal(studio.effects.length,1);assert.equal(studio.effects[0].layerID,'fx2');assert.deepEqual(studio.studio.order,['artwork','fx2']);
 assert.equal(studio.effects[0].followArtwork,'artwork');
@@ -39,12 +39,12 @@ const rejectStudio=mutate=>{const c=structuredClone(studio);mutate(c);assert.thr
 rejectStudio(c=>c.studio.order=['fx2','fx2']);rejectStudio(c=>c.studio.order=['fx2']);rejectStudio(c=>c.effects[0].layerID='artwork');
 rejectStudio(c=>c.effects[0].followArtwork='missing');rejectStudio(c=>c.studio.spells.push(c.studio.spells[0]));
 rejectStudio(c=>c.studio.artwork.artwork.opacity=101);rejectStudio(c=>c.studio.artwork.artwork.x=99);
-rejectStudio(c=>c.crest='WARRIOR:arms');rejectStudio(c=>c.crest='RESOURCE:left');rejectStudio(c=>c.studio.player={});
+rejectStudio(c=>c.crest='MAGE:fire');rejectStudio(c=>c.crest='WARRIOR:arms');rejectStudio(c=>c.crest='RESOURCE:left');rejectStudio(c=>c.studio.player={});
 rejectStudio(c=>c.studio.spells[0].spell='');rejectStudio(c=>c.studio.spells[0].id='unknown');rejectStudio(c=>c.effects[0].enabled=1);
-const v2source=render({'MAGE:fire':{effects:studio.effects,studio:studio.studio}});parser.parse(v2source,{luaVersion:'5.1'});
+const v2source=render({'MAGE:frost':{effects:studio.effects,studio:studio.studio}});parser.parse(v2source,{luaVersion:'5.1'});
 const live=lauxlib.luaL_newstate();lualib.luaL_openlibs(live);
 try{
- const program=`local E={};assert(load(${JSON.stringify(v2source)}))('Epicast',E);local b=E.CrestBakes['MAGE:fire'];assert(b.effects[1].layerID=='fx2' and b.studio.order[2]=='fx2' and b.studio.artwork.artwork.opacity==43 and b.studio.spells[2].spell=='Regrowth')`;
+ const program=`local E={};assert(load(${JSON.stringify(v2source)}))('Epicast',E);local b=E.CrestBakes['MAGE:frost'];assert(b.effects[1].layerID=='fx2' and b.studio.order[2]=='fx2' and b.studio.artwork.artwork.opacity==43 and b.studio.spells[2].spell=='Regrowth')`;
  if(lauxlib.luaL_dostring(live,to_luastring(program))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(live,-1)));
 }finally{lua.lua_close(live);}
 console.log('PASS: v2 studio export/compiler round-trip, unbound waiting spells, stable order/artwork opacity and invalid identities/targets/private fields rejected');
