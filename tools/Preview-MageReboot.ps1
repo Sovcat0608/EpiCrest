@@ -1,13 +1,13 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Drawing
-$sheet=[Drawing.Bitmap]::new(1060,370,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$sheet=[Drawing.Bitmap]::new(720,370,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g=[Drawing.Graphics]::FromImage($sheet)
 try {
  $g.Clear([Drawing.Color]::FromArgb(255,24,28,38))
  $g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
  $index=0
- foreach($spec in @('Frost','Fire','Arcane')) {
+ foreach($spec in @('Frost','Arcane')) {
   $bytes=[IO.File]::ReadAllBytes((Join-Path $root "Media\MageReboot${spec}CASSize384.tga"))
   $w=[BitConverter]::ToUInt16($bytes,12);$h=[BitConverter]::ToUInt16($bytes,14)
   $bitmap=[Drawing.Bitmap]::new($w,$h,[Drawing.Imaging.PixelFormat]::Format32bppArgb)

@@ -11,8 +11,9 @@ if(source.length!==sw*sh*4)throw Error('Wrong decoded source dimensions');
 const sizes=[192,288,384,480,576,768],manifestPath=path.join(__dirname,'media-manifest.json');
 const manifest=JSON.parse(fs.readFileSync(manifestPath)),definitions=[];
 const report={source:'concepts/mage-reboot/Mage-reboot-trio-v3-initial.png',sourceSHA256:hash(png),sourceSize:[sw,sh],canvasSize:[canvas,canvas],padding:pad,
- method:'Three 724-square source columns, all source pixels retained once, 22px transparent padding; premultiplied Lanczos2 then CAS sharpness 1.0/blend 0.65',artworks:{}};
-for(const [i,spec]of ['Frost','Fire','Arcane'].entries()){
+ method:'Frost and Arcane source columns (0 and 2), retained at original registration, 22px transparent padding; premultiplied Lanczos2 then CAS sharpness 1.0/blend 0.65',artworks:{}};
+// Keep the source column indices: the retired Fire design occupied column 1.
+for(const [i,spec] of [[0,'Frost'],[2,'Arcane']]){
  const name='MageReboot'+spec,pixels=Buffer.alloc(canvas*canvas*4),bounds=[canvas,canvas,0,0];
  let visible=0,sourceEdge=0,internalSeam=0;
  for(let y=0;y<sh;y++)for(let x=0;x<tile;x++){

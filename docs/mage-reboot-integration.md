@@ -1,5 +1,7 @@
 # Mage reboot — option 1 integration, beta.12
 
+**Current scope.** Fire is pending a fresh design. The shared master supplies only Frost (left) and Arcane (right). The trio selection below records the original beta.12 release.
+
 The user selected the first uncorrected crown/pendant render and authorized building and installing it. Approved source: `concepts/mage-reboot/Mage-reboot-trio-v3-initial.png`, native2172×724RGBA, SHA256 `5DD9D15C1D72C67EFB83DFA664E235E450B36C8B8C1C3BBC7CC017B2A2D3F5AC`. The subsequent symbol-clearance and framing edits are unselected. No new image generation occurred during integration.
 
 ## Conversion

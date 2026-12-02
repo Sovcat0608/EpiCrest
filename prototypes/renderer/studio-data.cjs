@@ -38,7 +38,7 @@ function studioData(profile){
     if shown~=nil then
      placement=',"game":{"size":'..c.size..',"x":'..c.x..',"y":'..c.y..',"flip":'..tostring(c.flip)..',"effects":'..tostring(c.effects)..',"shown":'..tostring(shown)..'}'
     end
-    emitStudio('geometry','{"'..bake..'":{"bounds":['..table.concat({w,h,x,y,width,height,c.size/100},',')..'],"desaturation":'..desaturation..placement..'}}')
+    emitStudio('geometry','{"'..bake..'":{"bounds":['..table.concat({w,h,x,y,width,height,c.size/100},',')..'],"desaturation":'..desaturation..',"hasArt":'..tostring(E.artworkByID[c.art].path~=nil)..placement..'}}')
     E.EditStudioState(c);emitStudio('crest',E.ExportCrestBake(c))
    end
    for _,class in ipairs(E.ClassOrder) do
@@ -58,7 +58,7 @@ function studioData(profile){
   c.geometry=geometry[c.crest].bounds;
   c.artworkDesaturation=geometry[c.crest].desaturation;
   c.game=geometry[c.crest].game;
-  if(['DRUID','MAGE'].includes(cl))c.art='/art/'+(cl==='DRUID'?'Druid':'MageReboot')+title(spec)+'CASSize480.tga';
+  if(geometry[c.crest].hasArt && ['DRUID','MAGE'].includes(cl))c.art='/art/'+(cl==='DRUID'?'Druid':'MageReboot')+title(spec)+'CASSize480.tga';
  }
  const catalog=read('EffectCatalog.lua').match(/Viewer\.catalog=\[=\[([\s\S]*?)\]=\]/)[1].trim().split(/\r?\n/).map(line=>{const [id,p]=line.split(';'),preset=presets[id];return{id:+id,path:p,name:preset?.name||title(path.basename(p,'.m2').replace(/[_-]/g,' ')),preset};}).sort((a,b)=>Number(!!b.preset)-Number(!!a.preset)||a.name.localeCompare(b.name)||a.id-b.id);
  return{crests,classes,catalog,gameSync:profile&&{savedAt:profile.savedAt,pixelsPerUnit:profile.pixelsPerUnit}};
