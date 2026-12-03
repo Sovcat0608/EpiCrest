@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("BoundEffects.lua",function(...)
+local Desktop
 local _,E=...
 -- Player-only declarative triggers. No user Lua, protected actions or model reloads.
 local layers=setmetatable({}, {__mode="k"})

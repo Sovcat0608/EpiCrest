@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("Effects.lua",function(...)
+local Desktop
 local _,E=...
 E.EffectEmitters={{u=.5,v=.5,scale=1}}
 function E.EffectAnchor(eye,w,h,c)local d=c.flip and -1 or 1;return(c.flip and 1-eye.u or eye.u)*w+d*(c.trailX or 0)*w/150,-eye.v*h+(c.trailY or 0)*h/150,d end

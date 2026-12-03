@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("CooldownVisibility.lua",function(...)
+local Desktop
 local _,E=...
 -- Cosmetic suppression only. Never Hide/Show, refresh, reparent, set a CVar,
 -- or write Lua fields on Blizzard's viewers/items: their aura code must stay native.

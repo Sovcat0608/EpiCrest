@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("IndependentLayout.lua",function(...)
+local Desktop
 local _,E=...
 -- Schema 1-4 import only. Retired artwork bounds preserve old placements.
 local legacyBounds={mageFire={book={bounds={25,77,634,740}},scroll={bounds={32,97,735,667}}},mageFrost={book={bounds={28,100,631,741}},scroll={bounds={26,111,742,687}}},mageArcane={book={bounds={29,91,631,741}},scroll={bounds={33,108,734,664}}}}

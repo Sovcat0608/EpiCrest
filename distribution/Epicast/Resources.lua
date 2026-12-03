@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("Resources.lua",function(...)
+local Desktop
 local _,E=...
 local function value(fn,...)
  if not fn then return end;local ok,v=pcall(fn,...)

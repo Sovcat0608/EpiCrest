@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("AddedEffects.lua",function(...)
+local Desktop
 local _,E=...
 function E.UpdateAddedEffects(entry,c)
  local rows=E.GetAddedEffects(c);entry.addedEffectSlots=entry.addedEffectSlots or{}

@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("CrestTest.lua",function(...)
+local Desktop
 local _, E = ...
 E.CrestTestDefaults={
 DRUID={

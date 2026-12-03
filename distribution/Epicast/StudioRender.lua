@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("StudioRender.lua",function(...)
+local Desktop
 local _,E=...
 function E.GetRenderedStudioRank(entry,c,id)
  local studio=E.GetAddedEffects(c).studio
@@ -31,7 +32,7 @@ function E.ApplyStudioArtwork(entry,c)
 end
 function E.GetArtworkPhase(artwork,now)
  if artwork and artwork.animate and artwork.startedAt then
-  local nativeElapsed=artwork.hover.GetElapsed and artwork.hover:GetElapsed()
+  local nativeElapsed=not artwork.canvasHover and artwork.hover.GetElapsed and artwork.hover:GetElapsed()
   if nativeElapsed then return nativeElapsed%6 end
   return ((artwork.elapsed or 0)+math.max(0,(now or GetTime())-artwork.startedAt))%6
  end
@@ -53,7 +54,7 @@ local function updateEffectAnchor(fx,now)
  if not phase or not fx.frame:IsVisible()then return false end
  local rising=phase<3
  local leg=root.legs[rising and 1 or 2]
- local progress=leg.GetSmoothProgress and leg:GetSmoothProgress()
+ local progress=not (root.canvasHover or root.testHover) and leg.GetSmoothProgress and leg:GetSmoothProgress()
  if not progress then
   local t=(phase%3)/3
   progress=t*t*(3-2*t)

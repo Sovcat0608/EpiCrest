@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("StudioCustomLibrary.lua",function(...)
+local Desktop
 local _, E = ...
 
 local function positionNativeCanvas(canvas)
@@ -11,7 +12,7 @@ local function positionNativeCanvas(canvas)
         if phase then
             local rising = phase < 3
             local leg = artwork.legs[rising and 1 or 2]
-            local progress = not artwork.testHover and leg.GetSmoothProgress and leg:GetSmoothProgress()
+            local progress = not (artwork.canvasHover or artwork.testHover) and leg.GetSmoothProgress and leg:GetSmoothProgress()
             if not progress then
                 local t = (phase % 3) / 3
                 progress = t*t*(3-2*t)
