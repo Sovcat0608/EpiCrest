@@ -19,6 +19,7 @@ env:
 
 jobs:
   package:
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'core-v')
     runs-on: ubuntu-latest
     steps:
       - name: Check out packaging tools
@@ -72,7 +73,7 @@ jobs:
           echo 'Authenticated with CurseForge and verified WoW Forever 1.60.1.' >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    if: github.event_name == 'release' && github.event.release.tag_name != 'v0.1.0-beta.19' && !contains(github.event.release.body, '<!-- epicrest:github-only -->')
+    if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'core-v') && github.event.release.tag_name != 'v0.1.0-beta.19' && !contains(github.event.release.body, '<!-- epicrest:github-only -->')
     needs: package
     runs-on: ubuntu-latest
     strategy:

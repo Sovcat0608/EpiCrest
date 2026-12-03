@@ -1,0 +1,95 @@
+name: CurseForge Core
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Core release tag, for example core-v0.1.0-beta.21
+        type: string
+        required: true
+      upload:
+        description: Submit the verified Core ZIP to CurseForge
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.event.release.tag_name, 'core-v') && !contains(github.event.release.body, '<!-- epicrest:github-only -->'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: curseforge-core-${{ inputs.tag || github.event.release.tag_name }}
+      cancel-in-progress: false
+    steps:
+      - name: Download and verify the Core release ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^core-v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
+          version="${TAG#core-v}"
+          zip="Epicast-$version.zip"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets,url > release.json
+          digest=$(jq -er --arg zip "$zip" '
+            select(.isDraft == false)
+            | [.assets[] | select(.name == $zip and .state == "uploaded")]
+            | select(length == 1) | .[0].digest
+            | select(test("^sha256:[a-f0-9]{64}$"))
+          ' release.json)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$zip"
+          printf '%s  %s\n' "${digest#sha256:}" "$zip" | sha256sum --check
+          python3 - "$zip" "$version" <<'PY'
+          from pathlib import PurePosixPath
+          import sys
+          from zipfile import ZipFile
+
+          filename, version = sys.argv[1:]
+          with ZipFile(filename) as core:
+              names = core.namelist()
+              if (len(names) != len(set(names)) or core.testzip() is not None
+                      or any(PurePosixPath(name).parts[:1] != ("Epicast",)
+                             or ".." in PurePosixPath(name).parts or chr(92) in name
+                             for name in names)):
+                  raise SystemExit("Expected a valid ZIP containing only the Epicast folder.")
+              toc = core.read("Epicast/Epicast.toc").decode("utf-8-sig").splitlines()
+              if [line for line in toc if line.startswith("## Version:")] != [f"## Version: {version}"]:
+                  raise SystemExit("Core TOC version differs from the release tag.")
+              if "## Interface: 16001" not in toc:
+                  raise SystemExit("Expected the WoW Forever 1.60.1 interface.")
+          PY
+          case "$version" in
+            *-alpha.*) release_type=alpha ;;
+            *-beta.*|*-rc.*) release_type=beta ;;
+            *) release_type=release ;;
+          esac
+          jq -n --arg title "EpiCrest Core $version" --arg type "$release_type" \
+            --arg url "$(jq -er .url release.json)" \
+            '{displayName:$title,releaseType:$type,gameVersionNames:["1.60.1"],
+              changelogType:"markdown",changelog:("Install with matching EpiCrest class packs. [Release notes](" + $url + ").")}' \
+            > core-metadata.json
+          printf 'CORE_ZIP=%s\n' "$zip" >> "$GITHUB_ENV"
+          printf 'Verified `%s` against its published GitHub SHA-256.\n' "$zip" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Submit Core to CurseForge
+        if: github.event_name == 'release' || inputs.upload
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CF_TOKEN:?Set the CURSEFORGE_API_TOKEN Actions secret before publishing.}"
+          receipt=$(curl --silent --show-error --fail-with-body --max-time 120 \
+            -H "X-Api-Token: $CF_TOKEN" \
+            -F "metadata=<core-metadata.json" -F "file=@$CORE_ZIP;type=application/zip" \
+            https://wow.curseforge.com/api/projects/1806184/upload-file)
+          file_id=$(jq -er '.id | numbers | select(. > 0)' <<< "$receipt")
+          printf 'Core submitted to CurseForge for review. File ID %s\n' "$file_id"
+          printf '[Core submission %s](https://authors.curseforge.com/#/projects/1806184/files/%s)\n' \
+            "$file_id" "$file_id" >> "$GITHUB_STEP_SUMMARY"
+

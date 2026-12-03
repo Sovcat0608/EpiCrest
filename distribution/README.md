@@ -10,6 +10,14 @@ Beta 20 updates Arcane with the Orbit Seal’s four Arcane Blast stack reactions
 
 This release uses the tested 384-pixel artwork tier for both crests. Individual Arcane effects can use higher source tiers at their authored sizes. Restoration includes the shared spell seals used in its casts. Both child addons declare `Epicast` as a required WoW dependency.
 
+## CurseForge Core publishing
+
+Create a published GitHub Release with a `core-v<version>` tag from a commit that includes the Core workflow, and attach the verified `Epicast-<version>.zip`. GitHub Actions checks the published ZIP digest and WoW version, then submits only Core to project 1806184. CurseForge reviews the file before it becomes available. Use the GitHub-only marker to keep a release on GitHub.
+
+For an existing release, use **Actions > CurseForge Core > Run workflow** with its tag. Leave **Upload** unchecked to verify the ZIP, or select **Upload** to submit it after checking the CurseForge author file list for that version. The Actions run records the new file ID.
+
+After matching Core becomes available, publish the class release using the separate `v<version>` tag described below.
+
 ## CurseForge class packaging
 
 Push a version tag such as `v0.1.0-beta.20` after committing the optimized shipping directories and matching Core and class build versions. GitHub Actions packages Restoration and Arcane from the tagged `distribution/Epicast_Druid` and `distribution/Epicast_Mage` directories. It checks the TOCs, class registration, referenced files, texture content and the 200,000,000-byte Arcane limit, both downloaded and unpacked.
