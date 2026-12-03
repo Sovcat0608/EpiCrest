@@ -72,7 +72,7 @@ jobs:
           echo 'Authenticated with CurseForge and verified WoW Forever 1.60.1.' >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    if: github.event_name == 'release' && github.event.release.tag_name != 'v0.1.0-beta.19'
+    if: github.event_name == 'release' && github.event.release.tag_name != 'v0.1.0-beta.19' && !contains(github.event.release.body, '<!-- epicrest:github-only -->')
     needs: package
     runs-on: ubuntu-latest
     strategy:

@@ -137,21 +137,26 @@ local limits={
 
 local persistentTracks={channel=true,impact=true}
 
-local function bindingTracks(effect,supported)
+local function bindingTracks(effect,supported,allowOverlays)
     local source=effect.bindingTracks
     if type(source)~="table" then return end
-    local tracks,names={},{}
+    local tracks,names,overlays={},{},{}
+    local first
     for _,track in ipairs(source) do
         if type(track)=="table" and type(track.id)=="string" and track.id:match("^[%a][%w_-]*$")
-            and (not supported or supported[track.id])
             and type(track.name)=="string" and track.name:find("%S") and not names[track.id] then
-            tracks[#tracks+1]={id=track.id,name=track.name}
-            names[track.id]=track.name
+            local overlay=allowOverlays and track.overlay==true and not persistentTracks[track.id]
+            if overlay or not supported or supported[track.id] then
+                tracks[#tracks+1]={id=track.id,name=track.name,overlay=overlay or nil}
+                names[track.id]=track.name
+                if overlay then overlays[track.id]=true else first=first or track.id end
+            end
         end
     end
-    if not tracks[1] then return end
-    local default=names[effect.defaultBindingTrack] and effect.defaultBindingTrack or tracks[1].id
-    return tracks,names,default
+    if not first then return end
+    local id=effect.defaultBindingTrack
+    local default=names[id] and not overlays[id] and id or first
+    return tracks,names,default,next(overlays) and overlays or nil
 end
 
 function E.CustomEffectName(id,name,mode)
@@ -184,14 +189,16 @@ function E.ReadCustomEffectDefinitions()
                 local mode=effect.bindingMode
                 if mode~="universal" and mode~="persistent" then mode=nil end
                 local manual=mode=="universal" and effect.allowManualTracks==true
-                local tracks,names,default
+                local tracks,names,default,overlays
                 if mode~="universal" or manual then
-                    tracks,names,default=bindingTracks(effect,(mode=="persistent" or manual) and persistentTracks)
+                    tracks,names,default,overlays=bindingTracks(effect,
+                        (mode=="persistent" or manual) and persistentTracks,mode=="persistent")
                 end
                 entries[effect.id]={name=E.CustomEffectName(effect.id,effect.name,mode),bindingMode=mode,
                     defaults=defaults,anchor=anchor,
                     allowManualTracks=manual and tracks~=nil,
                     bindingTracks=tracks,bindingTrackNames=names,defaultBindingTrack=default,
+                    overlayTracks=overlays,
                     libraryOnly=effect.libraryOnly==true,previewSeconds=previewSeconds,previewStages=stages}
             end
         end
@@ -206,6 +213,16 @@ end
 do
 local function loadModule(...)
 local _, E = ...
+
+E.ArcaneBlastPreviewAura=400573
+E.ArcaneBlastPreviewDuration=18
+local blastCasts={[400574]=true,[1239696]=true,[1239697]=true,[1239699]=true,[1239700]=true}
+function E.SimulateArcaneBlast(aura,id,now)
+    if not blastCasts[id] then return aura end
+    if not aura or aura.expires<=now then return {stacks=1,expires=now+E.ArcaneBlastPreviewDuration} end
+    if aura.stacks<4 then return {stacks=aura.stacks+1,expires=aura.expires} end
+    return aura
+end
 
 -- Each matched signal owns a clock and a render slot. The common spell router
 -- still matches game events for both effects and artwork; only effects fan out.
@@ -287,8 +304,8 @@ function E.CreateCustomEffectVoices(D, api)
         driver.returnCast=nil
         if driver.mappedTimers then
             driver.mappedTimers,driver.mappedTest={},nil
-            if driver.mappedChannel then
-                driver.mappedChannel=false
+            if driver.mappedChannel or driver.mappedOverlays then
+                driver.mappedChannel,driver.mappedOverlays=false,nil
                 schedule(driver.entry)
             end
         end
@@ -326,17 +343,34 @@ function E.CreateCustomEffectVoices(D, api)
         return true
     end
 
-    local function updateMappedChannel(driver)
-        local active=driver.mappedTest~=nil or next(driver.mappedTimers)~=nil
+    local function updateMappedSignals(driver)
+        local testTrack=driver.mappedTest and driver.mappedTest.track
+        local active=testTrack=="channel" or next(driver.mappedTimers)~=nil
         if not active then
             for _,signal in pairs(driver.sustain) do
                 if signal.channel then active=true;break end
             end
         end
-        if active~=(driver.mappedChannel==true) then
-            driver.mappedChannel=active
-            schedule(driver.entry)
+        local changed=active~=(driver.mappedChannel==true)
+        driver.mappedChannel=active
+        local overlays=driver.layer.overlayTracks
+        if overlays then
+            local mapped=driver.mappedOverlays or {}
+            driver.mappedOverlays=mapped
+            for track in pairs(overlays) do
+                local visible=testTrack==track
+                if not visible then
+                    for _,signal in pairs(driver.sustain) do
+                        if signal.track==track then visible=true;break end
+                    end
+                end
+                if visible~=(mapped[track]==true) then
+                    mapped[track]=visible or nil
+                    changed=true
+                end
+            end
         end
+        if changed then schedule(driver.entry) end
     end
 
     local function channelStart(driver,sequence)
@@ -360,7 +394,7 @@ function E.CreateCustomEffectVoices(D, api)
         C_Timer.After(duration,function()
             if driver.mappedTimers[index]~=token then return end
             driver.mappedTimers[index]=nil
-            updateMappedChannel(driver)
+            updateMappedSignals(driver)
         end)
     end
 
@@ -398,13 +432,13 @@ function E.CreateCustomEffectVoices(D, api)
                         driver.returnCast=event
                     end
                     if not previous or (activation and activation~=previous.key) then
-                        driver.sustain[index]={key=activation,channel=track=="channel"}
+                        driver.sustain[index]={key=activation,channel=track=="channel",track=track}
                         if track=="impact" and not initializing then impact=true end
                     end
                 end
             end
         end
-        updateMappedChannel(driver)
+        updateMappedSignals(driver)
         -- STOP can precede SUCCEEDED. Keep the matched cast identity until its
         -- terminal event, a newer start, or a route reset. Never replay it.
         if event and previousCast and event.kind~="start" then
@@ -468,17 +502,6 @@ function E.CreateCustomEffectVoices(D, api)
     local function syncSignals(state,isActive,isBurst,key,reset,scope)
         local selected=not reset and scope=="aura" and state.auraOrdered or state.ordered
         if #selected==0 and not state.universalMembers then return end
-        -- Use a shared result for older routers too. The routed game core
-        -- additionally shares these reads with artwork and native effects.
-        if not reset and not scope and (#state.auraOrdered>0 or state.universalMembers) then
-            local read, buffs=isActive,{}
-            isActive=function(binding)
-                if binding.kind~="buff" then return read(binding) end
-                local on=buffs[binding.spell]
-                if on==nil then on=read(binding)==true;buffs[binding.spell]=on end
-                return on
-            end
-        end
         local now=GetTime()
         syncUniversal(state,isActive,isBurst,key,reset,now)
         for _,keyID in ipairs(selected) do
@@ -564,7 +587,8 @@ function E.CreateCustomEffectVoices(D, api)
                 local signature={tostring(enabled),mode or ""}
                 for _,binding in ipairs(bindings) do
                     local track=E.ResolveStudioBindingTrack(layer,binding) or ""
-                    signature[#signature+1]=table.concat({binding.kind,#binding.spell,binding.spell,binding.duration,track},"|")
+                    signature[#signature+1]=table.concat({binding.kind,#binding.spell,binding.spell,binding.duration,track,
+                        binding.minStacks or "",binding.maxStacks or ""},"|")
                 end
                 signature=table.concat(signature,";")
                 if not driver then
@@ -705,12 +729,25 @@ function E.CreateCustomEffectVoices(D, api)
             -- A cast or channel tail may still be painting when this same
             -- spell succeeds or pulses. Different aliases do not add voices.
             local sustained,burst={},{}
+            local pulses=false
             for _,link in ipairs(d.bindings) do
                 local key=link.spell:lower()
                 if link.kind=="cast" or link.kind=="channel" or link.kind=="buff" or link.kind=="proc" then sustained[key]=true
-                elseif link.kind=="success" or link.kind=="pulse" then burst[key]=true end
+                elseif link.kind=="success" or link.kind=="pulse" then
+                    burst[key]=true
+                    pulses=pulses or link.kind=="pulse"
+                end
+            end
+            if state.crest=="MAGE:arcane" and next(burst) then
+                -- One Blast impact can overlap the next cast. Missile Barrage
+                -- pulses can leave two Ritual impacts active when the next starts.
+                local effect=d.layer.effectID
+                if effect=="nightborneStar" or effect=="arcaneRitual" and pulses then return 3 end
+                if effect=="arcaneImpact1" then return 2 end
             end
             for key in pairs(sustained) do if burst[key] then return 2 end end
+            -- Ashwing plays consecutive successes over the previous impact tail.
+            if entry.studioFire and entry.studioFire.active and next(burst) then return 2 end
             return 1
         end
         local required=0
@@ -809,6 +846,7 @@ function E.CreateCustomEffectVoices(D, api)
                 elseif driver.mode=="persistent" then
                     settings.mappedChannel=driver.mappedChannel==true
                     settings.mappedImpact=driver.mappedImpact or 0
+                    settings.mappedOverlays=driver.mappedOverlays
                 end
             end
             local frame=apply(slot.target)
@@ -971,7 +1009,7 @@ local function bindings(layer)
     local selected,seen={},{}
     for _,binding in ipairs(source) do
         local track=E.ResolveStudioBindingTrack(layer,binding)
-        if track then
+        if track and (binding.kind=="buff" or not (layer.overlayTracks and layer.overlayTracks[track])) then
             local key=binding.spell:lower().."|"..track.."|"..binding.kind
             if not seen[key] then selected[#selected+1]=binding;seen[key]=true end
         end
@@ -1075,7 +1113,7 @@ local function makeLayer(crest,id,data,number)
         assetName=data.assetName or data.name,index="custom:"..instanceID,
         defaults=data.defaults,anchor=data.anchor,previewSeconds=data.previewSeconds,previewStages=data.previewStages,
         bindingMode=data.bindingMode,allowManualTracks=data.allowManualTracks==true,
-        bindingTracks=data.bindingTracks,bindingTrackNames=data.bindingTrackNames,
+        bindingTracks=data.bindingTracks,bindingTrackNames=data.bindingTrackNames,overlayTracks=data.overlayTracks,
         defaultBindingTrack=data.defaultBindingTrack}
     layer.row=setmetatable({customLayer=layer,fileID="Custom effect",animation=0},{
         __index=function(_,key)
@@ -1635,7 +1673,9 @@ local function signals(controller,id,bindings,isActive,isBurst,key)
     local sustained,burst=state.sustained,state.burst
     if state.bindings~=bindings then
         local keys={}
-        for i,b in ipairs(bindings) do keys[i]=b.kind.."|"..b.spell end
+        for i,b in ipairs(bindings) do
+            keys[i]=table.concat({b.kind,b.spell,b.minStacks or "",b.maxStacks or ""},"|")
+        end
         local signature=table.concat(keys,"\n")
         if state.signature~=signature then
             state.signature,state.bursts,state.burst=signature,{},nil
@@ -1715,7 +1755,8 @@ local function configure(entry,config)
                     for _,link in ipairs(layer.bindings or {}) do
                         for _,mapping in ipairs(link.mappings) do
                             if mapping.state==response then
-                                local binding={spell=link.spell,kind=mapping.kind,state=response}
+                                local binding={spell=link.spell,kind=mapping.kind,state=response,
+                                    minStacks=mapping.minStacks,maxStacks=mapping.maxStacks}
                                 target.bindings[#target.bindings+1]=binding
                                 bindings[#bindings+1]=binding
                             end
@@ -1999,6 +2040,44 @@ if not Desktop and not alreadyRegistered then
         E.InstallArtworkChannelPlus()
         return update(...)
     end
+end
+
+end
+loadModule(...)
+end
+do
+local function loadModule(...)
+local _, E = ...
+local getState = E.GetStudioState
+
+-- Bootstrapping a pending or previously delivered Fire slot may leave a
+-- waiting room plus an artwork order that predates the installed Fire pack.
+function E.GetStudioState(config)
+    local state=getState(config)
+    if config.art~="mageFire" or not E.StudioMageFireData then return state end
+    local art=E.GetArtworkLayers(config)
+    local valid, stale={},{}
+    for _,layer in ipairs(art) do valid[layer.id]=true end
+    for id in pairs(state.artwork) do if not valid[id] then stale[id]=true end end
+    local copy
+    if not state.artworkBindings or next(stale) then
+        copy=E.Copy(state)
+        copy.artworkBindings=copy.artworkBindings or {}
+        for id in pairs(stale) do
+            copy.artwork[id],copy.artworkBindings[id]=nil,nil
+        end
+        for i=#copy.order,1,-1 do
+            if stale[copy.order[i]] then table.remove(copy.order,i) end
+        end
+    end
+    for _,layer in ipairs(art) do
+        if not state.artwork[layer.id] then
+            copy=copy or E.Copy(state)
+            copy.artwork[layer.id]={enabled=layer.enabled~=false,opacity=100}
+            copy.order[#copy.order+1]=layer.id
+        end
+    end
+    return copy or state
 end
 
 end

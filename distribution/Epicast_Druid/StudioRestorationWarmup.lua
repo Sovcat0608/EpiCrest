@@ -28,13 +28,22 @@ function E.StudioWarmupInputs(entry, trace)
         add(link.kind)
         add(link.state)
         add(link.duration)
+        if link.minStacks or link.maxStacks then
+            add("stacks")
+            add(link.minStacks)
+            add(link.maxStacks)
+        end
         if not trace then return end
         local spell = link.spell:lower()
-        local key = link.kind..":"..spell
-        if not seen[key] then
-            seen[key] = true
-            events[#events+1] = {kind=link.kind,spell=spell}
+        local function record(stacks)
+            local key = link.kind..":"..spell..":"..tostring(stacks or "")
+            if not seen[key] then
+                seen[key] = true
+                events[#events+1] = {kind=link.kind,spell=spell,stacks=stacks}
+            end
         end
+        record(link.minStacks)
+        if link.maxStacks then record(link.maxStacks) end
     end
     local ids = {}
     for id in pairs(artwork.layers) do ids[#ids+1] = id end

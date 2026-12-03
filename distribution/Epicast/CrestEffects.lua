@@ -23,6 +23,19 @@ local function upgradeArtwork(studio)
   end
  end
 end
+function E.RemoveRetiredFireArtwork(c,rows)
+ if c.art~="mageFire" or not E.artworkByID[c.art].pending or #E.GetArtworkLayers(c)>0 then return rows end
+ -- Old Fire bakes can contain native effects positioned against the retired texture.
+ for _,row in ipairs(rows)do if row.followArtwork=="artwork" then row.followArtwork=nil end end
+ local studio=rows.studio
+ if studio then
+  if studio.artwork then studio.artwork.artwork=nil end
+  for i=#(studio.order or {}),1,-1 do
+   if studio.order[i]=="artwork" then table.remove(studio.order,i)end
+  end
+ end
+ return rows
+end
 local function definition(c)
  local key=E.GetCrestBakeKey(c);if not key then return{}end
  if not baked[key]then
@@ -46,6 +59,7 @@ local function definition(c)
    end
   end
   if data and data.studio then result.studio=E.Copy(data.studio);upgradeArtwork(result.studio)end
+  E.RemoveRetiredFireArtwork(c,result)
   baked[key]=result
  end
  return baked[key]

@@ -13,7 +13,8 @@ E.artworks={{id="arcaneTome",name="Resource 1",width=162,height=216,pending=true
  {id="druidBalance",name="Balance",width=162,height=216,path="Interface\\AddOns\\Epicast_Druid\\Media\\DruidBalanceCASSize660.png"},
  {id="druidFeral",name="Feral",width=162,height=216,path="Interface\\AddOns\\Epicast_Druid\\Media\\DruidFeralCASSize660.png"},
  {id="none",name="Artwork pending",width=162,height=216,pending=true}}
-for _,spec in ipairs({"Fire","Frost","Arcane"})do
+E.artworks[#E.artworks+1]={id="mageFire",name="Fire",width=216,height=216,pending=true}
+for _,spec in ipairs({"Frost","Arcane"})do
  E.artworks[#E.artworks+1]={id="mage"..spec,name=spec,width=216,height=216,path="Interface\\AddOns\\Epicast_Mage\\Media\\MageReboot"..spec.."CASSize768.png"}
 end
 E.DruidArtworks={moonwarden={name="Moonwarden",bounds={42,14,751,998}},groveheart={name="Groveheart",bounds={15,81,730,976}}}
@@ -80,12 +81,24 @@ function E.SetEffectBindings(row,bindings)
  row.bindings=#bindings>1 and bindings or nil
 end
 local bindingKinds={cast=true,success=true,channel=true,pulse=true,buff=true,proc=true}
+local function validStackBound(value)
+ return value==nil or type(value)=="number" and value>=1 and value<=255 and value==math.floor(value)
+end
+function E.ValidBuffStackBounds(minimum,maximum)
+ return validStackBound(minimum) and validStackBound(maximum) and
+  (minimum==nil or maximum==nil or minimum<=maximum)
+end
 local function normalizeBinding(value,standOnly)
  local b=tableOr(value)
- return {kind=bindingKinds[b.kind] and b.kind or "success",
+ local result={kind=bindingKinds[b.kind] and b.kind or "success",
   spell=type(b.spell)=="string" and b.spell:sub(1,100):match("^%s*(.-)%s*$") or "",
   duration=number(b.duration,1,.05,60),intro=not standOnly and b.intro==true,
   outro=not standOnly and b.outro==true,introDuration=number(b.introDuration,.5,.05,10),outroDuration=number(b.outroDuration,.5,.05,10)}
+ if result.kind=="buff" then
+  if not E.ValidBuffStackBounds(b.minStacks,b.maxStacks) then return end
+  result.minStacks,result.maxStacks=b.minStacks,b.maxStacks
+ end
+ return result
 end
 function E.NormalizeAddedEffect(v)
  if type(v)~="table" or not E.ValidEffectID(v.fileID)then return end
@@ -97,15 +110,18 @@ function E.NormalizeAddedEffect(v)
  local defaults={100,90,0,0,70};for i,s in ipairs(E.devEffectFields)do r[s[1]]=number(v[s[1]],defaults[i],s[3],s[4])end
  local standOnly=r.fileID==166602
  if r.behavior=="bound" and type(v.bindings)=="table" then
-  local bindings,seen={},{}
+  local bindings,seen,invalid={},{},false
   for i=1,math.min(#v.bindings,64)do
    local b=normalizeBinding(v.bindings[i],standOnly)
-   local key=b.spell:lower()
-   if key~="" and not seen[key] then bindings[#bindings+1]=b;seen[key]=true end
+   if not b then invalid=true end
+   local key=b and b.spell:lower()
+   if key and key~="" and not seen[key] then bindings[#bindings+1]=b;seen[key]=true end
   end
+  if invalid and #bindings==0 then return end
   E.SetEffectBindings(r,bindings)
  elseif r.behavior=="bound" or type(v.binding)=="table" then
   r.binding=normalizeBinding(v.binding,standOnly)
+  if not r.binding then return end
  end
  -- This model only supports Stand (0).
  if standOnly then r.animation=0 end

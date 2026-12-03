@@ -1,9 +1,13 @@
-EpiCrest beta 19 for WoW Forever (1.60.1, interface 16001) ships three downloads.
+<!-- epicrest:github-only -->
 
-- **Core - `Epicast`** provides the shared addon engine and settings. Install this once.
-- **Restoration Druid - `Epicast_Druid`** adds the animated Restoration crest and its spell effects.
-- **Arcane Mage - `Epicast_Mage`** adds the animated Arcane crest and its spell effects.
+## Arcane Mage beta 20
 
-Install Core and either or both class packs from this version. Extract each ZIP directly into `Interface/AddOns` so the folders are siblings. When upgrading from the old single-folder addon, replace its `Epicast` folder. Your existing SavedVariables keep your layout. Restart WoW after adding new addon folders and enable Core and your chosen packs.
+- The Arcane Orbit Seal fills one outlined sub-seal per Arcane Blast stack. At four stacks, the glowing center seal appears with its own rotating halo. Each dropped stack fades its seal over 0.35 seconds.
+- Arcane Ritual reacts to Arcane Wrath and Arcane Missiles. The build prepares overlapping effects during warmup and skips redundant drawing work.
+- Mage and Druid packs use the original Arcane and Restoration pixel-art icons.
 
-This release uses the tested 384-pixel animation tier for both crests. Restoration includes the shared spell seals used in its casts. Both child addons declare `Epicast` as a required WoW dependency.
+## Install on WoW Forever
+
+Use the **beta 20 Core** with the **beta 20 Arcane Mage** pack. If you use Restoration, replace its class pack with the beta 20 download too. Core and class packs register by matching version.
+
+Extract the ZIPs into Interface/AddOns so the Epicast, Epicast_Mage and optional Epicast_Druid folders sit alongside one another. Relaunch WoW after updating.

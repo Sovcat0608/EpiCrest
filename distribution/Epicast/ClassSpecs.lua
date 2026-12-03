@@ -23,14 +23,12 @@ end
 function E.ClassBank(db,class)return db.content.classes[class or E.ActiveClass()]end
 function E.ActiveSpecs(db,class)
  class=class or E.ActiveClass();local definition=E.ClassSpecs[class];local bank=E.ClassBank(db,class);local result={}
- if definition and bank then for _,spec in ipairs(E.CrestChoices("spells",class))do if bank.active[spec[1]]then result[#result+1]=spec[1]end end end
+ if definition and bank then for _,spec in ipairs(definition.slots)do if bank.active[spec[1]]then result[#result+1]=spec[1]end end end
  return result
 end
--- Restrict the public HUD and tester while preserving all saved class banks.
-local published = {DRUID={E.ClassSpecs.DRUID.slots[3]}, MAGE={E.ClassSpecs.MAGE.slots[3]}}
 function E.CrestChoices(group,class)
  if group=="resources"then return {{"left","Resource 1"},{"right","Resource 2"}}end
- class=class or E.ActiveClass();local definition=E.ClassSpecs[class];return published[class] or (definition and definition.slots) or {}
+ local definition=E.ClassSpecs[class or E.ActiveClass()];return definition and definition.slots or{}
 end
 function E.CrestLabel(db,group,key)
  if group=="resources"then local c=db.content.resources[key];return c and E.artworkByID[c.art].name or"Resource"end
@@ -74,6 +72,25 @@ function E.NormalizeClasses(content)
   end
  end
  return result
+end
+
+-- Expose only the delivered playable crests. The existing saved banks stay readable.
+local shippedSpec = {DRUID="restoration", MAGE="arcane"}
+local allCrestChoices, allActiveSpecs = E.CrestChoices, E.ActiveSpecs
+function E.CrestChoices(group, class)
+    if group ~= "spells" then return allCrestChoices(group, class) end
+    class = class or E.ActiveClass()
+    for _,row in ipairs(allCrestChoices(group, class)) do
+        if row[1] == shippedSpec[class] then return {row} end
+    end
+    return {}
+end
+function E.ActiveSpecs(db,class)
+    class = class or E.ActiveClass()
+    for _,spec in ipairs(allActiveSpecs(db,class)) do
+        if spec == shippedSpec[class] then return {spec} end
+    end
+    return {}
 end
 
 end,"",0)

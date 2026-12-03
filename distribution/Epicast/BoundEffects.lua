@@ -15,6 +15,7 @@ local triggerRevision="0.1.0-beta.13"
 local bridgeError
 local buffPollPending,dead=false,false
 local buffBatch,buffSnapshot,buffResults=false,nil,nil
+local buffAuras
 local function public(v)return not (issecretvalue and issecretvalue(v))end
 local function readable(v)return public(v) and not(type(v)=="table" and issecrettable and issecrettable(v))end
 local function call(fn,...)
@@ -129,28 +130,202 @@ local function play(e,b,burst,test)
     if burst then later(e,burst+(b.intro and b.introDuration or 0),function()finish(e)end) end
     return true
 end
-local function aura(b)
+-- Forever's Arcane Blast uses a harmful self-aura. In combat the client may
+-- hide its applications. Follow public player cast successes only from a
+-- known baseline, across the fixed 18s window started by the first cast.
+local blastAuraID,blastPeriod=400573,18
+local blastCasts={[400574]=true,[1239696]=true,[1239697]=true,[1239699]=true,[1239700]=true}
+local blastOwners=setmetatable({}, {__mode="k"})
+local blast={}
+local blastAura={spell="400573"}
+local function resetBlast(count)
+    blast={count=count,unknownUntil=GetTime()+blastPeriod,guids={}}
+end
+resetBlast(nil)
+local function watchBlast(owner,route)
+    if route and route.blast then
+        if not next(blastOwners) then resetBlast(nil) end
+        blastOwners[owner]=true
+    elseif blastOwners[owner] then
+        blastOwners[owner]=nil
+        if not next(blastOwners) then resetBlast(nil) end
+    end
+end
+local function blastWindow(expires)
+    if blast.expires==expires then return end
+    blast.expires=expires
+    if not expires then return end
+    local window=blast
+    C_Timer.After(math.max(0,expires-GetTime()),function()
+        if blast~=window or blast.expires~=expires or not next(blastOwners) then return end
+        resetBlast(0)
+        E.HandleBoundEvent("EPICAST_BLAST_EXPIRED")
+    end)
+end
+local function baseline(now)
+    if blast.expires and now>=blast.expires then resetBlast(0) end
+    if blast.count==0 or blast.expires then return blast.count end
+    if now>=blast.unknownUntil then resetBlast(0);return 0 end
+end
+local function blastCast(event,guid,id)
+    if dead or not next(blastOwners) then return end
+    if not public(id) then
+        if event=="UNIT_SPELLCAST_SUCCEEDED" then resetBlast(nil) end
+        return
+    end
+    if not blastCasts[id] then return end
+    if not public(guid) or type(guid)~="string" or guid=="" then
+        if event=="UNIT_SPELLCAST_SUCCEEDED" then resetBlast(nil) end
+        return
+    end
+    local now=GetTime()
+    local count=baseline(now)
+    if event=="UNIT_SPELLCAST_START" then
+        blast.started=guid
+        blast.beforeCast=count
+        return
+    end
+    if blast.guids[guid] then return end
+    blast.guids[guid]=true
+    if blast.started==guid and blast.beforeCast~=nil then count=blast.beforeCast
+    elseif blast.observedGainAt and now-blast.observedGainAt<.2 then
+        -- With no matching start, an adjacent public aura gain may already
+        -- include this cast. Keep the direct observation for this event.
+        blast.observedGainAt=nil
+        return
+    end
+    blast.started,blast.beforeCast,blast.observedGainAt=nil,nil,nil
+    if count==nil then
+        -- An unobserved first stack could expire between these casts.
+        blast.unknownUntil=now+blastPeriod
+        blast.guids={}  -- no prediction to deduplicate until the baseline is known
+        return
+    end
+    blast.count=math.max(blast.count or 0,math.min(count+1,4))
+    if not blast.expires then blastWindow(now+blastPeriod) end
+    -- SUCCEEDED may precede both the aura update and the combat transition.
+    blast.awaitAuraUntil=now+.25
+end
+local function containsRemoval(update,id)
+    if not readable(update) or type(update)~="table" then return false end
+    local removed=update.removedAuraInstanceIDs
+    if not readable(removed) or type(removed)~="table" then return false end
+    for _,entry in ipairs(removed) do
+        if public(entry) and entry==id then return true end
+    end
+    return false
+end
+local function isBlastBinding(b)
+    return b==blastAura or spellKeys[b] and spellKeys[b].blast
+end
+local function lookupAura(b)
     local api=C_UnitAuras;if not api then return false,"unavailable" end
     local id=tonumber(b.spell)
+    local filter=isBlastBinding(b) and "HARMFUL" or "HELPFUL"
     local a,status
     if id then a,status=call(api.GetPlayerAuraBySpellID,id)
-    else a,status=call(api.GetAuraDataBySpellName,"player",b.spell,"HELPFUL") end
-    if type(a)=="table" and match(b,a.spellId,a.name) then return true,"matched" end
+    else a,status=call(api.GetAuraDataBySpellName,"player",b.spell,filter) end
+    if type(a)=="table" and match(b,a.spellId,a.name) then return true,"matched",a end
     local unknown=status~="readable" and status or nil
     if type(a)=="table" and (not public(a.spellId) or not public(a.name)) then unknown="restricted" end
+    if filter=="HARMFUL" and api.GetAuraDataBySpellName then
+        local localized=name(blastAuraID)
+        a,status=call(api.GetAuraDataBySpellName,"player",localized or "Arcane Blast",filter)
+        if type(a)=="table" and match(b,a.spellId,a.name) then return true,"matched",a end
+        -- A restricted spell-ID lookup and an unreadable/empty name lookup
+        -- in combat give the predictor enough information. Avoid scanning a
+        -- restricted list on each cast just to reconfirm the same result.
+        if unknown=="restricted" and InCombatLockdown() then return false,unknown end
+        if status~="readable" then unknown=status end
+    end
     if api.GetAuraDataByIndex then
         for i=1,255 do
-            a,status=call(api.GetAuraDataByIndex,"player",i,"HELPFUL")
+            a,status=call(api.GetAuraDataByIndex,"player",i,filter)
             -- Only a readable nil ends the list. Skip inaccessible entries
             -- without inspecting them so later public auras can still match.
             if status=="readable" and a==nil then break end
-            if type(a)=="table" and match(b,a.spellId,a.name) then return true,"matched" end
+            if type(a)=="table" and match(b,a.spellId,a.name) then return true,"matched",a end
             if status~="readable" then unknown=status
             elseif type(a)=="table" and (not public(a.spellId) or not public(a.name)) then unknown="restricted" end
             if status=="error" then break end
         end
     end
     return false,unknown or "absent"
+end
+-- Share raw aura data across thresholds and layers in the same signal batch.
+local function aura(b)
+    if not buffBatch then return lookupAura(b) end
+    buffAuras=buffAuras or {}
+    local result=buffAuras[b.spell]
+    if not result then
+        result={lookupAura(b)}
+        buffAuras[b.spell]=result
+    end
+    return result[1],result[2],result[3]
+end
+local function applications(data) return data.applications end
+local function expiresAt(data) return data.expirationTime end
+local function instanceID(data) return data.auraInstanceID end
+local function blastSignal()
+    local present,status,data=aura(blastAura)
+    local now=GetTime()
+    local pending=blast.awaitAuraUntil and now<blast.awaitAuraUntil
+    if present then
+        local expiry=call(expiresAt,data)
+        if type(expiry)=="number" and expiry>0 and expiry<math.huge and expiry<=now then
+            resetBlast(0)
+            return false,"absent"
+        end
+        local instance=call(instanceID,data)
+        if type(instance)=="number" then blast.instanceID=instance end
+        local count=call(applications,data)
+        if type(count)=="number" and count>=0 and count<=4 and count%1==0 then
+            count=math.max(1,count)
+            if pending and count<blast.count then return true,"observed casts",blast.count end
+            if blast.count and count>blast.count then blast.observedGainAt=now end
+            blast.count=count
+            if type(expiry)=="number" and expiry>now and expiry<math.huge then blastWindow(expiry) end
+            if not blast.expires then blast.unknownUntil=now+blastPeriod end
+            return true,"matched",count
+        end
+        if blast.count==0 then resetBlast(nil) end
+    elseif pending then
+        return true,"observed casts",blast.count
+    elseif status=="absent" and not InCombatLockdown() then
+        if blast.count~=0 then resetBlast(0) end
+        return false,status
+    end
+    if InCombatLockdown() and blast.count and blast.count>0 and blast.expires and now<blast.expires then
+        return true,"observed casts",blast.count
+    end
+    return present,present and "unknown stacks" or status
+end
+local function blastActive(b)
+    buffAuras=buffBatch and (buffAuras or {}) or nil
+    local signal=buffAuras and buffAuras[blastAura]
+    if not signal then
+        signal={blastSignal()}
+        if buffAuras then buffAuras[blastAura]=signal end
+    end
+    local present,status,count=signal[1],signal[2],signal[3]
+    if not present or not (b.minStacks or b.maxStacks) then return present,status end
+    if not count then return false,status end
+    if (b.minStacks and count<b.minStacks) or (b.maxStacks and count>b.maxStacks) then return false,"outside stack range" end
+    return true,status
+end
+-- End of Arcane Blast fallback.
+local function stackActive(b)
+    local present,status,data=aura(b)
+    if not present then return false,status end
+    local count,access=call(applications,data)
+    if access~="readable" then return false,access end
+    if type(count)~="number" or count<0 or count%1~=0 then return false,"unknown stacks" end
+    -- WoW reports zero applications for a present, non-stacking aura.
+    if count==0 then count=1 end
+    if (b.minStacks and count<b.minStacks) or (b.maxStacks and count>b.maxStacks) then
+        return false,"outside stack range"
+    end
+    return true,"matched"
 end
 local function proc(b)
     for id,active in pairs(overlay) do if active and match(b,id) then return true end end
@@ -176,6 +351,8 @@ local function readActive(b)
     return false
 end
 local function active(binding)
+    if isBlastBinding(binding) then return blastActive(binding) end
+    if binding.kind=="buff" and (binding.minStacks or binding.maxStacks) then return stackActive(binding) end
     if not buffResults or binding.kind~="buff" then return readActive(binding) end
     local result=buffResults[binding.spell]
     if not result then
@@ -202,10 +379,15 @@ local function compileBindings(bindings)
         local kind=binding.kind
         local id=tonumber(binding.spell)
         spellKeys[binding]={id=id,lower=not id and binding.spell:lower() or nil}
+        if kind=="buff" and (id==blastAuraID or not id and (binding.spell:lower()=="arcane blast" or match(binding,blastAuraID))) then
+            route.blast=true
+            spellKeys[binding].blast=true
+        end
         local bucket=(kind=="success" or kind=="pulse") and route.burst or route.sustain
         bucket[#bucket+1]=binding
         if kind=="buff" or kind=="proc" then route.aura=true end
-        if kind=="buff" then route.buffs[#route.buffs+1]=binding end
+        -- A cooldown-viewer presence flag cannot satisfy a numeric stack condition.
+        if kind=="buff" and not (binding.minStacks or binding.maxStacks) then route.buffs[#route.buffs+1]=binding end
     end
     routeHasCooldown(route)
     return route
@@ -264,7 +446,7 @@ local function pollBuffs()
                 pollBuffs()
             end
         end
-        buffBatch=false;buffSnapshot=nil;buffResults=nil
+        buffBatch=false;buffSnapshot=nil;buffResults=nil;buffAuras=nil
     end)
 end
 function E.SyncBoundEffect(e)
@@ -296,9 +478,13 @@ end
 function E.HandleBoundEvent(event,unit,guid,id)
     local interruptedChannel,burstKind
     if event=="PLAYER_REGEN_DISABLED" then lastEvent=event;E.StopBoundTests();return end
-    if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_DEAD" or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
+    if event=="EPICAST_BLAST_EXPIRED" or event=="PLAYER_REGEN_ENABLED" then
+        if not next(blastOwners) then return end
+        lastEvent=event
+    elseif event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_DEAD" or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
         lastEvent=event
         dead=event=="PLAYER_DEAD"
+        resetBlast(dead and 0 or nil)
         cast=nil;channel=nil;overlay={}
         for e in pairs(layers) do E.StopBoundEffect(e) end
         for controller in pairs(artwork) do E.SyncRestorationSignals(controller,nil,nil,nil,true) end
@@ -311,6 +497,11 @@ function E.HandleBoundEvent(event,unit,guid,id)
         if not public(unit) or unit~="player" then return end
         lastEvent=event
         if event=="UNIT_AURA" then auraEvents=auraEvents+1 else spellEvents=spellEvents+1 end
+        if event=="UNIT_AURA" then
+            blast.awaitAuraUntil=nil
+            if blast.instanceID and call(containsRemoval,guid,blast.instanceID) then resetBlast(0) end
+        end
+        if event=="UNIT_SPELLCAST_START" or event=="UNIT_SPELLCAST_SUCCEEDED" then blastCast(event,guid,id) end
         if event=="UNIT_SPELLCAST_START" then cast=info(false,id,guid);channel=nil
         elseif event=="UNIT_SPELLCAST_CHANNEL_START" then channel=info(true,id,guid);channel.started=GetTime();cast=nil
         elseif event=="UNIT_SPELLCAST_STOP" then if same(cast,guid) then cast=nil end
@@ -342,7 +533,8 @@ function E.HandleBoundEvent(event,unit,guid,id)
     end
     buffBatch=true;buffSnapshot={};buffResults={}
     local scope
-    if event=="UNIT_AURA" then scope="aura"
+    if event=="EPICAST_BLAST_EXPIRED" or event=="PLAYER_REGEN_ENABLED" then scope="blast"
+    elseif event=="UNIT_AURA" then scope="aura"
     elseif event=="SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" or event=="SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" then scope="aura" end
     for e,route in pairs(layerRoutes) do
         if usesEvent(route,scope) then E.SyncBoundEffect(e) end
@@ -360,12 +552,12 @@ function E.HandleBoundEvent(event,unit,guid,id)
         end
         for controller,route in pairs(artworkRoutes) do
             if usesEvent(route,scope) and artworkVisible(controller) then
-                E.SyncRestorationSignals(controller,artworkActive,burst,key,nil,scope)
+                E.SyncRestorationSignals(controller,artworkActive,burst,key,nil,scope=="blast" and "aura" or scope)
                 if routeHasCooldown(route) then pollBuffs() end
             end
         end
     end
-    buffBatch=false;buffSnapshot=nil;buffResults=nil
+    buffBatch=false;buffSnapshot=nil;buffResults=nil;buffAuras=nil
 end
 
 function E.PrintBoundStatus()
@@ -410,13 +602,14 @@ local function initialize()
     frame=CreateFrame("Frame")
     for _,event in ipairs({"UNIT_AURA","UNIT_SPELLCAST_START","UNIT_SPELLCAST_STOP","UNIT_SPELLCAST_SUCCEEDED","UNIT_SPELLCAST_CHANNEL_START",
         "UNIT_SPELLCAST_CHANNEL_STOP","UNIT_SPELLCAST_CHANNEL_UPDATE","UNIT_SPELLCAST_INTERRUPTED","UNIT_SPELLCAST_FAILED","UNIT_SPELLCAST_FAILED_QUIET"}) do frame:RegisterUnitEvent(event,"player") end
-    for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","PLAYER_REGEN_DISABLED","SPELL_ACTIVATION_OVERLAY_GLOW_SHOW","SPELL_ACTIVATION_OVERLAY_GLOW_HIDE"}) do frame:RegisterEvent(event) end
+    for _,event in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_DEAD","PLAYER_ALIVE","PLAYER_UNGHOST","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED","SPELL_ACTIVATION_OVERLAY_GLOW_SHOW","SPELL_ACTIVATION_OVERLAY_GLOW_HIDE"}) do frame:RegisterEvent(event) end
     frame:SetScript("OnEvent",function(_,...)E.HandleBoundEvent(...)end)
     cast=info(false);channel=info(true)
 end
 function E.SetArtworkSignalController(controller,bindings)
     artwork[controller]=bindings and #bindings>0 and bindings or nil
     artworkRoutes[controller]=artwork[controller] and compileBindings(bindings) or nil
+    watchBlast(controller,artworkRoutes[controller])
     if not artwork[controller] then return end
     initialize()
     if not dead and artworkVisible(controller) then
@@ -431,7 +624,7 @@ function E.ConfigureBoundEffect(e,row)
     if first then
         local fields={row.fileID,row.animation}
         for _,b in ipairs(bindings) do
-            fields[#fields+1]=table.concat({b.kind,#b.spell,b.spell,b.duration,tostring(b.intro),tostring(b.outro),b.introDuration,b.outroDuration},"|")
+            fields[#fields+1]=table.concat({b.kind,#b.spell,b.spell,b.duration,tostring(b.intro),tostring(b.outro),b.introDuration,b.outroDuration,b.minStacks or "",b.maxStacks or ""},"|")
         end
         signature=table.concat(fields,"|")
     end
@@ -439,6 +632,7 @@ function E.ConfigureBoundEffect(e,row)
         E.StopBoundEffect(e);e.boundSignals={};e.boundSignature=signature
         e.boundConfigs=bindings
         layerRoutes[e]=first and compileBindings(bindings) or nil
+        watchBlast(e,layerRoutes[e])
     end
     e.boundConfig=first;layers[e]=first and true or nil
     if first then e.castBinding={kind="custom",label=first.kind..": "..first.spell};initialize() end

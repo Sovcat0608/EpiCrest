@@ -1,6 +1,6 @@
-# Beta 19 for WoW Forever
+# Beta 20 for WoW Forever
 
-Core and separate Restoration Druid and Arcane Mage packs. See README.md for installation.
+Arcane Orbit Seal stacks and fades, Ritual, and cast warmup improvements.
 
 # Changes
 

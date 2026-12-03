@@ -563,9 +563,9 @@ function E.ApplyRestorationSegments(entry, config, artwork)
             local signature,bindings = {},{}
             for _, link in ipairs(info.bindings) do
                 for _,mapping in ipairs(link.mappings) do
-                    local binding={spell=link.spell,state=mapping.state,kind=mapping.kind}
+                    local binding={spell=link.spell,state=mapping.state,kind=mapping.kind,minStacks=mapping.minStacks,maxStacks=mapping.maxStacks}
                     bindings[#bindings+1]=binding
-                    signature[#signature+1]=mapping.state.."|"..mapping.kind.."|"..link.spell
+                    signature[#signature+1]=mapping.state.."|"..mapping.kind.."|"..link.spell.."|"..(mapping.minStacks or "").."|"..(mapping.maxStacks or "")
                     if layer.enabled then signals[#signals+1]=binding end
                 end
             end

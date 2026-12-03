@@ -16,8 +16,14 @@ MAGE={
 ["arcane missiles"]={5143,"channel",5},
 ["arcane explosion"]={1449,"instant",0},
 ["missile barrage"]={400589,"buff",5},
-["fireball"]={133,"cast",3},
+["fireball"]={133,"cast",1.5},
 ["frostbolt"]={116,"cast",3},
+["scorch"]={2948,"cast",1.5},
+["fire blast"]={2136,"instant",0},
+["frostfire bolt"]={401502,"cast",3},
+["pyroblast"]={11366,"cast",6},
+["heating up"]={400625,"buff",20},
+["combustion"]={28682,"buff",0},
 },
 HUNTER={
 ["aimed shot"]={19434,"cast",3},
@@ -102,10 +108,21 @@ local function matches(binding, spell)
         or (spell.id and tonumber(binding.spell) == spell.id))
 end
 
+local blastAura={id=E.ArcaneBlastPreviewAura,key=tostring(E.ArcaneBlastPreviewAura),name="Arcane Blast"}
+local function inRange(binding,count)
+    return (not binding.minStacks or count>=binding.minStacks)
+        and (not binding.maxStacks or count<=binding.maxStacks)
+end
+
 local function dispatch(s, spell, event, guid, burst)
     local function active(b)
         if b.kind=="buff" or b.kind=="proc" then
-            for activeSpell in pairs(s.auras[b.kind]) do if matches(b,activeSpell) then return true end end
+            if b.kind=="buff" and s.blast and s.blast.expires>GetTime() and matches(b,blastAura) then
+                return inRange(b,s.blast.stacks)
+            end
+            for activeSpell in pairs(s.auras[b.kind]) do
+                if matches(b,activeSpell) and inRange(b,1) then return true end
+            end
             return false
         end
         return matches(b, s.held[b.kind])
@@ -118,6 +135,28 @@ local function dispatch(s, spell, event, guid, burst)
             if ctl.host:IsVisible() then E.SyncRestorationSignals(ctl,active,burst and fired,guid) end
         end
     end, event, "player", guid, spell.id, burst)
+end
+
+local function setBlastAura(s,aura,guid)
+    if aura==s.blast then return end
+    local expiry=aura and aura.expires
+    if expiry and (not s.blast or expiry~=s.blast.expires) then
+        C_Timer.After(math.max(0,expiry-GetTime()),function()
+            if session==s and s.blast and s.blast.expires==expiry then
+                s.blast=nil
+                dispatch(s,blastAura,"UNIT_AURA",guid)
+            end
+        end)
+    end
+    s.blast=aura
+    dispatch(s,blastAura,"UNIT_AURA",guid)
+end
+
+local function succeed(s,spell,guid)
+    dispatch(s,spell,"UNIT_SPELLCAST_SUCCEEDED",guid,"success")
+    if s.entry.class=="MAGE" then
+        setBlastAura(s,E.SimulateArcaneBlast(s.blast,spell.id,GetTime()),guid)
+    end
 end
 
 local function interrupt()
@@ -166,15 +205,21 @@ local function play(spell, mode)
     sequence = sequence + 1
     local guid = "EpicastTest-"..sequence
     if mode == "buff" or mode == "proc" then
-        local holding = not s.auras[mode][spell]
-        s.auras[mode][spell] = holding or nil
-        dispatch(s,spell,"UNIT_AURA",guid)
+        local holding
+        if mode=="buff" and spell.id==blastAura.id then
+            holding=not s.blast or s.blast.expires<=GetTime()
+            setBlastAura(s,holding and {stacks=1,expires=GetTime()+E.ArcaneBlastPreviewDuration} or nil,guid)
+        else
+            holding=not s.auras[mode][spell]
+            s.auras[mode][spell] = holding or nil
+            dispatch(s,spell,"UNIT_AURA",guid)
+        end
         panel.status:SetText(spell.name..(holding and " active" or " released"))
         return
     end
     interrupt()
     if mode == "instant" then
-        dispatch(s,spell,"UNIT_SPELLCAST_SUCCEEDED",guid,"success")
+        succeed(s,spell,guid)
         panel.status:SetText(spell.name.." succeeded")
         return
     end
@@ -196,14 +241,14 @@ local function play(spell, mode)
             return
         end
         s.held[mode], s.cast = nil, nil
-        dispatch(s,spell,"UNIT_SPELLCAST_SUCCEEDED",guid,"success")
+        succeed(s,spell,guid)
         dispatch(s,spell,channel and "UNIT_SPELLCAST_CHANNEL_STOP" or "UNIT_SPELLCAST_STOP",guid)
         panel.status:SetText(spell.name.." succeeded")
     end
     C_Timer.After(due,advance)
 end
 
-local function resolve(text, class)
+local function resolve(text, class, spec)
     local key = text:lower()
     local defaults = E.CrestTestDefaults[class] or {}
     local preset = defaults[key]
@@ -211,7 +256,12 @@ local function resolve(text, class)
     local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id or text)
     id = id or (info and info.spellID)
     local name = info and info.name or text
-    preset = preset or defaults[name:lower()]
+    if id==blastAura.id then
+        preset={id,"buff",E.ArcaneBlastPreviewDuration}
+        name="Arcane Blast buff"
+    else
+        preset = preset or defaults[name:lower()]
+    end
     if id and not preset then
         -- Numeric bindings also resolve on clients with localized spell names.
         for _,row in pairs(defaults) do
@@ -220,6 +270,8 @@ local function resolve(text, class)
     end
     local seconds = info and (info.castTime or 0)/1000 or 0
     local mode = preset and preset[2] or (seconds > 0 and "cast" or "instant")
+    local channelSeconds = id==5143 and spec=="fire" and 3
+        or (preset and preset[3] or 3)
     if not preset then
         local kinds = {}
         for _,bindings in pairs(controllers) do
@@ -233,7 +285,7 @@ local function resolve(text, class)
         elseif kinds.proc then mode="proc" end
     end
     return {key=key,id=id,name=name,mode=mode,
-        seconds=mode=="channel" and (preset and preset[3] or 3)
+        seconds=mode=="channel" and channelSeconds
             or seconds>0 and seconds or (preset and preset[3]>0 and preset[3] or 1.5),
         icon=info and info.iconID or 134400}
 end
@@ -445,7 +497,7 @@ function E.OpenCrestTest(class,key)
     panel:Show()
     E.UpdateEffects(entry,config);E.UpdateResource(entry,config)
     for _,row in ipairs(E.GetStudioState(config).spells) do
-        if not resources then session.spells[#session.spells+1]=resolve(row.spell,class) end
+        if not resources then session.spells[#session.spells+1]=resolve(row.spell,class,key) end
     end
     panel.select:SetText("Test Ã‚Â· "..(resources and "Resources" or E.ClassSpecs[class].name).." Ã‚Â· "..selected[2].."  v")
     panel.status:SetText(resources and "Resource preview" or (#session.spells==0 and "No spells added in Desktop Studio" or "Click a spell to simulate"))

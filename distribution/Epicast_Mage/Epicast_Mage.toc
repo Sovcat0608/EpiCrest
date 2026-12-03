@@ -1,14 +1,15 @@
 ## Interface: 16001
 ## Title: Epicast - Mage
 ## Notes: Mage class pack for Epicast.
-## Version: 0.1.0-beta.19
+## Version: 0.1.0-beta.20
 ## Dependencies: Epicast
 ## X-Epicast-Pack: MAGE
+## IconTexture: Interface\AddOns\Epicast_Mage\Media\MageRebootArcaneIcon.png
 
 ClassPack.lua
 MageReboot.lua
 # Epicast Studio Crest: Arcane
-StudioCrests\Arcane-v24-e2665f16557e132965e6ceb7c74cd779c3bf0e5a3edb3281b01f3ce1c6a8d60f\ArcaneFloatData.lua
-StudioCrests\Arcane-v24-e2665f16557e132965e6ceb7c74cd779c3bf0e5a3edb3281b01f3ce1c6a8d60f\ArcaneFloatContacts.lua
-StudioCrests\Arcane-v24-e2665f16557e132965e6ceb7c74cd779c3bf0e5a3edb3281b01f3ce1c6a8d60f\ArcaneFloat.lua
+StudioCrests\Arcane-v24-b6cfc78d99363d51c63241bba9020b6fec4026803f179269a9f328ed718c43af\ArcaneFloatData.lua
+StudioCrests\Arcane-v24-b6cfc78d99363d51c63241bba9020b6fec4026803f179269a9f328ed718c43af\ArcaneFloatContacts.lua
+StudioCrests\Arcane-v24-b6cfc78d99363d51c63241bba9020b6fec4026803f179269a9f328ed718c43af\ArcaneFloat.lua
 # End Epicast Studio Crest: Arcane

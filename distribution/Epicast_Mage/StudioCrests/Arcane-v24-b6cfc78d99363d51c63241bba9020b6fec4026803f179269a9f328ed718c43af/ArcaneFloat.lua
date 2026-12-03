@@ -7,7 +7,7 @@ local function install(...)
 local _, E = ...
 local data = E.ArcaneFloatData
 local bannerRenderer
-local media = "Interface\\AddOns\\Epicast_Mage\\StudioCrests\\Arcane-v24-e2665f16557e132965e6ceb7c74cd779c3bf0e5a3edb3281b01f3ce1c6a8d60f\\"
+local media = "Interface\\AddOns\\Epicast_Mage\\StudioCrests\\Arcane-v24-b6cfc78d99363d51c63241bba9020b6fec4026803f179269a9f328ed718c43af\\"
 local sealDefaults = {
     enabled=true, size=100, opacity=100, x=0, y=0, angle=0,
     period=data.seal.period, rotate=true, reverse=false, depth=0,
@@ -15,7 +15,7 @@ local sealDefaults = {
 do
     E.DesktopCustomEffects = E.DesktopCustomEffects or {}
     E.DesktopCustomEffects["MAGE:arcane"] = {
-        {id="arcaneSeal",name="ECX-ArcaneOrbitSeal",defaults=sealDefaults,libraryOnly=true,anchor="scroll",bindingMode="persistent",bindingTracks={{id="channel",name="Channel"}},defaultBindingTrack="channel"},
+        {id="arcaneSeal",name="ECX-ArcaneOrbitSeal",defaults=sealDefaults,libraryOnly=true,anchor="scroll",bindingMode="persistent",bindingTracks={{id="channel",name="Channel"},{id="stack1",name="Sub-seals 1",overlay=true},{id="stack2",name="Sub-seals 2",overlay=true},{id="stack3",name="Sub-seals 3",overlay=true},{id="stack4",name="Sub-seals 4",overlay=true}},defaultBindingTrack="channel"},
     }
 end
 local definitions = {
@@ -101,6 +101,7 @@ local function pauseSeal(seal)
     clock.startedAt = nil
     seal.spin:Stop()
     seal.channelSprite.spin:Stop()
+    for _,sprite in ipairs(seal.fillSprites) do sprite.spin:Stop() end
 end
 
 local function pause(c)
@@ -191,6 +192,39 @@ local function paintSealTile(sprite,tiles,index,size,mirror)
     sprite.tile,sprite.uvMirror=tile,mirror
 end
 
+local function fillAlpha(sprite,target,now)
+    local alpha=sprite.fillTarget
+    if sprite.fadeAt then
+        local portion=math.max(0,(now-sprite.fadeAt)/sprite.fadeDuration)
+        if portion<1 then
+            local eased=portion*portion*(3-2*portion)
+            alpha=sprite.fadeFrom+(alpha-sprite.fadeFrom)*eased
+        else
+            sprite.fadeAt=nil
+        end
+    end
+    if target~=sprite.fillTarget then
+        -- A fresh stack lights immediately. Reacquiring a fading fill reverses
+        -- from its sampled opacity and keeps both rotation clocks running.
+        if alpha~=target and (target==0 or sprite.fadeAt) then
+            sprite.fadeAt,sprite.fadeFrom=now,alpha
+            sprite.fadeDuration=target==0 and .35 or .18
+        else
+            sprite.fadeAt=nil
+            alpha=target
+        end
+        sprite.fillTarget=target
+    end
+    return alpha
+end
+
+local function clearSealFills(seal)
+    for _,sprite in ipairs(seal.fillSprites) do
+        if sprite.fillAlpha~=0 then sprite.texture:SetAlpha(0) end
+        sprite.fillAlpha,sprite.fillTarget,sprite.fadeAt=0,0,nil
+    end
+end
+
 local function drawSealIdle(c,seal,t)
     if seal.testRotation then
         local clock = seal.clock
@@ -201,6 +235,36 @@ local function drawSealIdle(c,seal,t)
         E.RotateCrestTestTexture(seal.channelSprite.texture,width,height,clock.pivot,angle)
     end
     local weight=sealWeight(seal,GetTime())
+    local now=GetTime()
+    local signals=seal.settings.mappedOverlays
+    -- The host reuses this table for ordinary aura updates and replaces it on reset.
+    if seal.fillSignals and seal.fillSignals~=signals then clearSealFills(seal) end
+    seal.fillSignals=signals
+    local count=signals and (signals.stack4 and 4 or signals.stack3 and 3 or
+        signals.stack2 and 2 or signals.stack1 and 1) or 0
+    local bank=data.seal.stackBanks[c.size]
+    local clock=seal.clock
+    local testRotation=seal.testRotation and E.RotateCrestTestTexture
+    local angle
+    for i,sprite in ipairs(seal.fillSprites) do
+        local alpha=fillAlpha(sprite,i<=count and 1 or 0,now)
+        if alpha>0 then
+            local tiles=i==4 and bank.centerFrames or bank[i-1].idle
+            local index=c.animate and 1+math.floor(t*24)%#tiles or 1
+            paintSealTile(sprite,tiles,index,c.size,seal.mirror)
+            if testRotation then
+                if not angle then
+                    local elapsed=clock.elapsed+(clock.startedAt and now-clock.startedAt or 0)
+                    angle=-math.rad(seal.settings.angle)-2*math.pi*clock.direction*elapsed/clock.period
+                end
+                E.RotateCrestTestTexture(sprite.texture,sprite.w,sprite.h,sprite.pivot,angle)
+            end
+        end
+        if sprite.fillAlpha~=alpha then
+            sprite.texture:SetAlpha(alpha)
+            sprite.fillAlpha=alpha
+        end
+    end
     local overlay=seal.channelSprite
     if weight~=seal.weight then
         seal.texture:SetAlpha(1-weight)
@@ -215,15 +279,16 @@ local function drawSealIdle(c,seal,t)
     end
     if weight>0 then
         local tiles=data.seal.channel[c.size]
-        paintSealTile(overlay,tiles,1+math.floor(t*24)%#tiles,c.size,seal.mirror)
+        local index=c.animate and 1+math.floor(t*data.seal.idle.fps)%#tiles or 1
+        paintSealTile(overlay,tiles,index,c.size,seal.mirror)
     end
 end
 
-local function alignOverlayAngle(seal,w,h)
-    local sprite=seal.channelSprite
+local function alignOverlayAngle(seal,w,h,sprite)
+    sprite=sprite or seal.channelSprite
     local tex=sprite.texture
     if Desktop or not tex.SetVertexOffset then return end
-    local pivot=seal.clock.pivot
+    local pivot=sprite.pivot or seal.clock.pivot
     local angle=seal.settings.angle
     if sprite.angle==angle and sprite.w==w and sprite.h==h
         and sprite.px==pivot[1] and sprite.py==pivot[2] then return end
@@ -237,11 +302,10 @@ end
 
 local function warmSeal(entry,c)
     if not E.QueueCrestWarmup or entry.preview or entry.libraryPreview then return end
-    local have,channel=false,false
+    local have=false
     for _,driver in pairs(entry.desktopCustom and entry.desktopCustom.drivers or {}) do
         if driver.enabled and driver.layer.effectID=="arcaneSeal" then
             have=true
-            channel=channel or #driver.bindings>0
         end
     end
     local record=entry.arcaneSealWarm
@@ -249,7 +313,7 @@ local function warmSeal(entry,c)
         if record then E.ReleaseCrestWarmup(record);entry.arcaneSealWarm=nil end
         return
     end
-    local key="arcaneSeal/"..c.size.."/"..tostring(channel)
+    local key="arcaneSeal/"..c.size
     if record and record.crestWarmupKey==key then return end
     record=record or {frame=entry.frame}
     entry.arcaneSealWarm=record
@@ -264,7 +328,9 @@ local function warmSeal(entry,c)
         end
     end
     pin(data.seal.idle.banks[tostring(c.size)].tiles)
-    if channel then pin(data.seal.channel[c.size]) end
+    local stackBank=data.seal.stackBanks[c.size]
+    for slot=0,2 do pin(stackBank[slot].idle) end
+    pin({stackBank.center})
     E.QueueCrestWarmup(record,key,paths)
 end
 
@@ -1052,8 +1118,8 @@ local function createBannerRenderer(bankData)
                     for _,link in ipairs(info.bindings or {}) do
                         for _,mapping in ipairs(link.mappings) do
                             if mapping.state=="channel" or mapping.state=="impact" then
-                                bindings[#bindings+1]={spell=link.spell,state=mapping.state,kind=mapping.kind}
-                                parts[#parts+1]=mapping.state..":"..mapping.kind..":"..#link.spell..":"..link.spell
+                                bindings[#bindings+1]={spell=link.spell,state=mapping.state,kind=mapping.kind,minStacks=mapping.minStacks,maxStacks=mapping.maxStacks}
+                                parts[#parts+1]=mapping.state..":"..mapping.kind..":"..#link.spell..":"..link.spell..":"..(mapping.minStacks or "")..":"..(mapping.maxStacks or "")
                             end
                         end
                     end
@@ -1133,6 +1199,22 @@ local function makeSeal(root)
     rot:SetOrder(1)
     rot:SetSmoothing("NONE")
     seal.channelSprite={texture=overlay,spin=spin,rotation=rot}
+    seal.fillSprites={}
+    for i=1,4 do
+        local paint=seal.frame:CreateTexture(nil,"ARTWORK",nil,2)
+        paint:SetBlendMode("ADD")
+        paint:SetAlpha(0)
+        if paint.SetBlockingLoadsRequested then paint:SetBlockingLoadsRequested(false) end
+        if paint.SetSnapToPixelGrid then paint:SetSnapToPixelGrid(false) end
+        if paint.SetTexelSnappingBias then paint:SetTexelSnappingBias(0) end
+        local spin=paint:CreateAnimationGroup()
+        spin:SetLooping("REPEAT")
+        local rotation=spin:CreateAnimation("Rotation")
+        rotation:SetOrder(1)
+        rotation:SetSmoothing("NONE")
+        seal.fillSprites[i]={texture=paint,spin=spin,rotation=rotation,fillTarget=0,fillAlpha=0}
+    end
+    seal.frame:HookScript("OnHide",function() clearSealFills(seal) end)
     seal.clock = {pivot={.5,.5}, period=data.seal.period, elapsed=0}
     seal.frame:Hide()
     return seal
@@ -1146,6 +1228,9 @@ local function updateSealSpin(c, seal)
             if not seal.testRotation then
                 seal.spin:Play(false, clock.elapsed)
                 seal.channelSprite.spin:Play(false, clock.elapsed)
+            end
+            if not seal.testRotation then
+                for _,sprite in ipairs(seal.fillSprites) do sprite.spin:Play(false,clock.elapsed) end
             end
         end
     else
@@ -1161,6 +1246,19 @@ local function updateSealSpin(c, seal)
         seal.texture.epicastDesktopRotation = nil
     end
     seal.channelSprite.texture.epicastDesktopRotation=seal.texture.epicastDesktopRotation
+    if Desktop then
+        local rotation=seal.texture.epicastDesktopRotation
+        for _,sprite in ipairs(seal.fillSprites) do
+            if rotation then
+                local registered=sprite.desktopRotation or {}
+                registered.pivot,registered.period=sprite.pivot,rotation.period
+                registered.direction,registered.startedAt=rotation.direction,rotation.startedAt
+                registered.elapsed=rotation.elapsed
+                sprite.desktopRotation=registered
+            end
+            sprite.texture.epicastDesktopRotation=rotation and sprite.desktopRotation or nil
+        end
+    end
 end
 
 
@@ -1209,6 +1307,33 @@ local function attachSeal(entry, c, seal, w, h, settings)
     seal.frame:SetSize((r-l)*fullW, (b-t)*fullH)
     seal.testRotation = (entry.customEffectOwner or entry).crestTest and seal.texture.SetVertexOffset
     if not seal.testRotation then alignOverlayAngle(seal,(r-l)*fullW,(b-t)*fullH) end
+    local bank=data.seal.stackBanks[c.size]
+    for i,sprite in ipairs(seal.fillSprites) do
+        local xl,yt,xr,yb=unpack(i==4 and bank.centerRect or bank[i-1].rect)
+        if seal.mirror then xl,xr=1-xr,1-xl end
+        local ww,hh=(xr-xl)*fullW,(yb-yt)*fullH
+        local x,y=(xl-l)*fullW,-(yt-t)*fullH
+        local centerX,centerY=((xl+xr)*.5-.5)*fullW,(.5-(yt+yb)*.5)*fullH
+        if sprite.w~=ww or sprite.h~=hh or sprite.x~=x or sprite.y~=y then
+            sprite.texture:ClearAllPoints()
+            sprite.texture:SetPoint("TOPLEFT",seal.frame,"TOPLEFT",x,y)
+            sprite.texture:SetSize(ww,hh)
+            sprite.w,sprite.h,sprite.x,sprite.y=ww,hh,x,y
+        end
+        local px,py=(.5-xl)/(xr-xl),(.5-yt)/(yb-yt)
+        if not sprite.pivot or sprite.pivot[1]~=px or sprite.pivot[2]~=py then
+            sprite.pivot={px,py}
+        end
+        if sprite.period~=period or sprite.direction~=direction or
+            sprite.centerX~=centerX or sprite.centerY~=centerY then
+            sprite.rotation:SetDuration(period)
+            sprite.rotation:SetDegrees(-360*direction)
+            sprite.rotation:SetOrigin("CENTER",-centerX,-centerY)
+            sprite.period,sprite.direction=period,direction
+            sprite.centerX,sprite.centerY=centerX,centerY
+        end
+        if not seal.testRotation then alignOverlayAngle(seal,ww,hh,sprite) end
+    end
     seal.frame:SetAlpha(settings.opacity/100)
     seal.wanted = settings.enabled and settings.opacity>0
     E.AnchorCustomEffect(entry,seal.frame,w,h,x*w/1268+offsetX,-y*h/1268+offsetY)
@@ -3192,9 +3317,287 @@ do
     end
 end
 
+-- Appended to ArcaneFloat.lua, which owns the installed media prefix.
+do
+    local crest,id="MAGE:arcane","arcaneRitual"
+    local fps=48
+    local phaseNames={"start","hold","ending","impact"}
+    local phaseLength={start=72,hold=96,ending=39,impact=60}
+    local phaseStart={start=0,hold=72,ending=168,impact=207}
+    local defaults={enabled=true,size=100,opacity=100,x=0,y=0,angle=0,depth=0,
+        rotate=false,reverse=false,mirror=false,period=2,playStart=true,hold=true,playEnd=true}
+    table.insert(E.DesktopCustomEffects[crest],{id=id,name="EC-ArcaneRitual",libraryOnly=true,
+        bindingTracks={{id="channel",name="Channel"},{id="impact",name="Impact"}},defaultBindingTrack="channel",
+        defaults=defaults})
+    local tiers={768}
+    local corners={{-1,1},{-1,-1},{1,1},{1,-1}}
+    local function sizeBank(size,scale)
+        for _,n in ipairs(tiers) do if n>=size*scale/100 then return n end end
+        return tiers[#tiers]
+    end
+
+    local function smooth(t)
+        t=math.min(1,math.max(0,t))
+        return t*t*(3-2*t)
+    end
+
+    local function makePainter(f)
+        local function texture()
+            local t=f:CreateTexture(nil,"ARTWORK")
+            t:SetBlendMode("ADD")
+            if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+            if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+            if t.SetBlockingLoadsRequested then t:SetBlockingLoadsRequested(false) end
+            t:Hide()
+            return t
+        end
+        local t=texture()
+        return {texture=t,spare=t.IsObjectLoaded and texture() or nil}
+    end
+
+    local function stop(f)
+        if f then
+            f.phase,f.playing,f.fromPhase=nil,nil,nil
+            f.main.texture:Hide()
+            f.tail.texture:Hide()
+            f:Hide()
+        end
+        return f
+    end
+
+    local function drawRow(f,slot,index,gain,angle)
+        local row=f.bank.rows[index]
+        local tex=slot.texture
+        if gain<=0 or not row[1] then tex:Hide();return end
+        if slot.alpha~=gain then tex:SetAlpha(gain);slot.alpha=gain end
+        local p,x,y,w,h,ox,oy=unpack(row)
+        local page=f.bank.pages[p]
+        local path=page[1]
+        if slot.path~=path then
+            local spare=slot.spare
+            if spare then
+                if slot.pending~=path then
+                    if slot.pending and not spare:IsObjectLoaded() then return end
+                    spare:SetTexture(media..path)
+                    slot.pending=path
+                end
+                if not spare:IsObjectLoaded() then return end
+                local old=tex
+                tex=spare
+                tex:SetAlpha(gain)
+                slot.texture,slot.spare,slot.pending,slot.row=tex,old,nil,nil
+                old:Hide()
+            else
+                tex:SetTexture(media..path)
+            end
+            slot.path=path
+        end
+        if slot.row~=row or slot.angle~=angle or slot.pixel~=f.pixel or slot.mirror~=f.mirror then
+            local l,r=x/page[2],(x+w)/page[2]
+            if f.mirror then l,r=r,l end
+            tex:SetTexCoord(l,r,y/page[3],(y+h)/page[3])
+            local sw,sh=w*f.pixel,h*f.pixel
+            tex:SetSize(sw,sh)
+            local dx=(ox+w/2-f.tier/4)*f.pixel*(f.mirror and -1 or 1)
+            local dy=(f.tier/4-oy-h/2)*f.pixel
+            local c,s=math.cos(angle),math.sin(angle)
+            tex:SetPoint("CENTER",f,"CENTER",dx*c-dy*s,dx*s+dy*c)
+            if tex.SetVertexOffset and (angle~=0 or (slot.angle or 0)~=0 or slot.row==nil) then
+                for i,v in ipairs(corners) do
+                    local xx,yy=v[1]*sw/2,v[2]*sh/2
+                    tex:SetVertexOffset(i,c*xx-s*yy-xx,s*xx+c*yy-yy)
+                end
+            end
+            slot.row,slot.angle,slot.pixel,slot.mirror=row,angle,f.pixel,f.mirror
+        end
+        if not tex:IsShown() then tex:Show() end
+    end
+
+    local function cel(phase,t)
+        local step=math.max(0,math.floor(t*fps+1e-7))
+        local count=phaseLength[phase]
+        local sampled=phase=="hold" and step%count or math.min(step,count-1)
+        return phaseStart[phase]+sampled+1
+    end
+
+    local function finish(f)
+        f.phase,f.fromPhase=nil,nil
+        f.main.texture:Hide()
+        f.tail.texture:Hide()
+        f:Hide()
+    end
+
+    local function draw(f)
+        if not f.phase then return end
+        local now=GetTime()
+        local age=math.max(0,now-f.started)
+        if f.phase=="start" and age>=phaseLength.start/fps then
+            f.started=f.started+phaseLength.start/fps
+            age=now-f.started
+            f.phase=f.hold and "hold" or f.ending and "ending" or nil
+        end
+        local phase=f.phase
+        if not phase or (phase~="hold" and age>=phaseLength[phase]/fps) then finish(f);return end
+        local angle=f.angle+f.spin*(now-f.born)
+        local position=f.animate and age or 0
+        if phase=="ending" and f.fromPhase=="start" then
+            -- A short interrupted opening releases from the actual visible cel.
+            drawRow(f,f.main,cel("start",f.fromAge),1-smooth(age/.22),angle)
+            if age>=.22 then finish(f) end
+            return
+        end
+        local gain=1
+        if phase=="ending" and f.fromPhase=="hold" then
+            gain=smooth(age/.14)
+            if gain<1 then
+                drawRow(f,f.tail,cel("hold",f.fromAge+(f.animate and age or 0)),1-gain,angle)
+            else
+                f.fromPhase=nil
+                f.tail.texture:Hide()
+            end
+        end
+        drawRow(f,f.main,cel(phase,position),gain,angle)
+    end
+
+    local function phasesFor(driver,cfg)
+        local channel,impact=#driver.bindings==0,false
+        for _,binding in ipairs(driver.bindings) do
+            local track=E.ResolveStudioBindingTrack(driver.layer,binding)
+            channel=channel or track=="channel"
+            impact=impact or track=="impact"
+        end
+        return {start=channel and cfg.playStart~=false,hold=channel and cfg.hold~=false,
+                ending=channel and cfg.playEnd~=false,impact=impact}
+    end
+
+    E.ArcaneRitualNeededPhases=phasesFor
+
+    local function warm(entry,base)
+        if not E.QueueCrestWarmup or entry.preview or entry.libraryPreview then return end
+        local state,record=entry.desktopCustom,entry.arcaneRitualWarm
+        if not base or not state or not entry.frame:IsVisible() then
+            if record then E.ReleaseCrestWarmup(record) end
+            return
+        end
+        local bakes=E.CustomEffectBakes and E.CustomEffectBakes[crest]
+        local key,drivers,selected={},{},{}
+        for _,keyID in ipairs(state.ordered) do
+            local d=state.drivers[keyID]
+            if d.enabled and d.layer.effectID==id then
+                local cfg=bakes and bakes[d.layer.instanceID or keyID] or defaults
+                local size=sizeBank(base,cfg.size or defaults.size)
+                local use=phasesFor(d,cfg)
+                local bag=selected[size] or {}
+                local signature=0
+                for i,phase in ipairs(phaseNames) do
+                    if use[phase] then signature=signature+2^(i-1);bag[phase]=true end
+                end
+                selected[size]=bag
+                key[#key+1]=keyID.."/"..size.."/"..signature
+                drivers[#drivers+1]=d
+            end
+        end
+        if #drivers==0 then
+            if record and record.crestWarmupKey then E.ReleaseCrestWarmup(record) end
+            return
+        end
+        if not record then
+            record={frame=entry.frame}
+            entry.arcaneRitualWarm=record
+            entry.frame:HookScript("OnHide",function() E.ReleaseCrestWarmup(record) end)
+        end
+        local stamp=table.concat(key,"|")
+        if record.crestWarmupKey==stamp and record.state==state then return end
+        if record.state~=state and record.crestWarmupKey then E.ReleaseCrestWarmup(record) end
+        record.state=state
+        local paths,seen={},{}
+        for pass=1,2 do
+            for _,size in ipairs(tiers) do
+                local use=selected[size]
+                local bank=E.ArcaneRitualBanks[size]
+                if use then
+                    for _,phase in ipairs(phaseNames) do
+                        if use[phase] then
+                            local pages=bank.phases[phase]
+                            for i=1,(pass==1 and math.min(1,#pages) or #pages) do
+                                local path=media..bank.pages[pages[i]][1]
+                                if not seen[path] then paths[#paths+1]=path;seen[path]=true end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        E.QueueCrestWarmup(record,stamp,paths,function(step)
+            if drivers[step] and E.PrepareCustomEffect then E.PrepareCustomEffect(entry,drivers[step]) end
+            return step<#drivers
+        end)
+    end
+
+    local priorApply=E.ApplyStudioArtwork
+    function E.ApplyStudioArtwork(entry,config)
+        priorApply(entry,config)
+        local c=entry.arcaneFloat
+        local base=config.art=="mageArcane" and c and c.active and c.size
+        local function render(target)
+            local f=target[id]
+            local settings=E.GetCustomEffectSettings and E.GetCustomEffectSettings(crest,id)
+            if not (base and settings) then return stop(f) end
+            if not f and not settings.enabled and not target.preparingEffect then return end
+            local w,h=c.root.host:GetWidth(),c.root.host:GetHeight()
+            if not f then
+                f=CreateFrame("Frame",nil,E.GetCustomEffectCanvas(target,w,h))
+                f:EnableMouse(false)
+                f.main,f.tail=makePainter(f),makePainter(f)
+                f:SetScript("OnUpdate",draw)
+                target[id]=f
+            end
+            if target.preparingEffect then return stop(f) end
+            local now=GetTime()
+            local track=E.GetCustomEffectBindingTrack(crest,id) or "channel"
+            local active=settings.enabled
+            local opening,hold,ending=settings.playStart~=false,settings.hold~=false,settings.playEnd~=false
+            if active and (not f.playing or track~=f.track or (track=="channel" and
+                (f.opening~=opening or f.hold~=hold or f.ending~=ending))) then
+                f.phase=track=="impact" and "impact" or opening and "start" or
+                    hold and "hold" or ending and "ending" or nil
+                f.started,f.born,f.fromPhase=now,now,nil
+                f.tail.texture:Hide()
+            elseif not active and f.playing and track=="channel" then
+                if ending and (f.phase=="start" or f.phase=="hold") then
+                    f.fromPhase,f.fromAge=f.phase,now-f.started
+                    f.phase,f.started="ending",now
+                elseif not ending then
+                    f.phase=nil
+                end
+            end
+            f.track,f.playing,f.opening,f.hold,f.ending=track,active,opening,hold,ending
+            if not f.phase then finish(f);return f end
+            f.tier=sizeBank(base,settings.size)
+            f.bank=E.ArcaneRitualBanks[f.tier]
+            f.pixel=w*settings.size/(100*f.tier)
+            f.animate=config.animate~=false
+            f.angle=-math.rad(settings.angle)
+            f.spin=settings.rotate and f.animate and (settings.reverse and 1 or -1)*2*math.pi/settings.period or 0
+            f.mirror=E.GetCustomEffectFlip(config.flip)
+            f:SetSize(w*settings.size/200,w*settings.size/200)
+            E.AnchorCustomEffect(target,f,w,h,w*(.5+(config.flip and -1 or 1)*settings.x/1268),-h*.5+w*settings.y/1268)
+            f:SetFrameLevel(math.max(0,c.groups.kirinTor.level+3+2*settings.depth))
+            f:SetAlpha(settings.opacity/100)
+            f:Show()
+            draw(f)
+            return f
+        end
+        local instances=E.RenderPreparableCustomEffectInstances or E.RenderCustomEffectInstances
+        if instances then instances(entry,crest,id,render) else render(entry) end
+        warm(entry,base)
+    end
+end
+
+
 local _, E = ...
 E.ArtworkChannelPlusMedia = E.ArtworkChannelPlusMedia or {}
-E.ArtworkChannelPlusMedia["MAGE:arcane"] = "Interface\\AddOns\\Epicast_Mage\\StudioCrests\\Arcane-v24-e2665f16557e132965e6ceb7c74cd779c3bf0e5a3edb3281b01f3ce1c6a8d60f\\"
+E.ArtworkChannelPlusMedia["MAGE:arcane"] = "Interface\\AddOns\\Epicast_Mage\\StudioCrests\\Arcane-v24-b6cfc78d99363d51c63241bba9020b6fec4026803f179269a9f328ed718c43af\\"
 
 end
 

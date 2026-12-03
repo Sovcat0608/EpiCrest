@@ -1,3 +1,3 @@
-70bed1403af7033ce2a622c72f2df1285e6ecc4796115f4abdccc91e74431ea9  Epicast-0.1.0-beta.19.zip
-e5f7887268e970aeb60d925ec43bc9c1a5ba757770b24b47af0f47bf49e5b5d5  Epicast_Druid-0.1.0-beta.19.zip
-fe37b3f325dc6d3d7980d3a7300968f0f0c29ca59c41127cecd2493cf3c3806e  Epicast_Mage-0.1.0-beta.19.zip
+5aad31ac2af7b883121ba05d6026758faca7955b77950023c8170f215eb83be7  Epicast-0.1.0-beta.20.zip
+da4f09f85be45781f6bb6fff8c31747a40c4692d8a2181250bbee3a4b90e4a38  Epicast_Druid-0.1.0-beta.20.zip
+d69ed05e4f8e0c80ed00ff7035d1a4b75a3c1d3eeccc2d4a2ab7666750abc1ca  Epicast_Mage-0.1.0-beta.20.zip

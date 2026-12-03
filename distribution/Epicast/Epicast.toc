@@ -2,7 +2,7 @@
 ## Title: Epicast
 ## Notes: Spell crests and custom effects.
 ## Author: Epicast
-## Version: 0.1.0-beta.19
+## Version: 0.1.0-beta.20
 ## IconTexture: Interface\AddOns\Epicast\Media\EpicastIcon.png
 ## SavedVariables: EpicastDB
 
