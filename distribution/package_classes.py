@@ -67,7 +67,7 @@ def build(class_name, tag, out):
         "gameVersionNames": ["1.60.1"],
         "changelog": f"{title} for WoW Forever. Install EpiCrest Core {version}.\n\n[Release notes](https://github.com/Sovcat0608/EpiCrest/releases/tag/{tag})",
         "changelogType": "markdown",
-        "relations": {"projects": [{"slug": "epicrest", "projectID": "1806184", "type": "requiredDependency"}]},
+        "relations": {"projects": [{"slug": "epicrest", "projectID": 1806184, "type": "requiredDependency"}]},
     }
     (out / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     print(f"{archive.name}: {archive.stat().st_size:,} bytes ZIP, {total:,} unpacked; CurseForge project {project}")
