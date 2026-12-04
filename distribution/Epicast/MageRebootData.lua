@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("MageRebootData.lua",function(...)
+local Desktop
 local _,E=...
 -- Generated from the exact approved uncorrected option 1. Do not substitute later edits.
 E.MageRebootArtworks={

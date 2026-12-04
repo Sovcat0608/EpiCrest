@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("RestorationIdle.lua",function(...)
+local Desktop
 local _, E = ...
 
 local media = "Interface\\AddOns\\Epicast_Druid\\Media\\"

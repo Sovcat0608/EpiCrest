@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("StudioTranquilityReplay.lua",function(...)
+local Desktop
 -- Developer replay on the normal Restoration HUD. Load after the slash handler.
 do
     local _, E = ...

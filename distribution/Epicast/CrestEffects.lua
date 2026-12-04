@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("CrestEffects.lua",function(...)
+local Desktop
 local _,E=...
 -- Crest definitions belong to the addon. Neither old saves nor player profiles
 -- may override them. Developer edits live only in RAM while the editor is open.

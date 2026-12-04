@@ -1,13 +1,7 @@
-<!-- epicrest:github-only -->
+## Restoration Druid and Arcane Mage beta.21
 
-## Arcane Mage beta 20
+The crest artwork and attached effects now use the same six-second hover. This fixes the vertical snap seen during real casts. A full Tranquility channel passed in WoW Forever.
 
-- The Arcane Orbit Seal fills one outlined sub-seal per Arcane Blast stack. At four stacks, the glowing center seal appears with its own rotating halo. Each dropped stack fades its seal over 0.35 seconds.
-- Arcane Ritual reacts to Arcane Wrath and Arcane Missiles. The build prepares overlapping effects during warmup and skips redundant drawing work.
-- Mage and Druid packs use the original Arcane and Restoration pixel-art icons.
+Install the **matching beta.21 Core** alongside either class pack. The older beta.20 set uses a different build version.
 
-## Install on WoW Forever
-
-Use the **beta 20 Core** with the **beta 20 Arcane Mage** pack. If you use Restoration, replace its class pack with the beta 20 download too. Core and class packs register by matching version.
-
-Extract the ZIPs into Interface/AddOns so the Epicast, Epicast_Mage and optional Epicast_Druid folders sit alongside one another. Relaunch WoW after updating.
+[Core on CurseForge](https://www.curseforge.com/wow/addons/epicrest/files/all) · [Core on GitHub](https://github.com/Sovcat0608/EpiCrest/releases/tag/core-v0.1.0-beta.21)

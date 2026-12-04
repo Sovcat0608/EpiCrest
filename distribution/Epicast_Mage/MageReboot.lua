@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("MageReboot.lua",function(...)
+local Desktop
 local _,E=...
 local prefix="Interface\\AddOns\\Epicast_Mage\\Media\\"
 local function sampleSize(entry,width,art)
@@ -36,7 +37,7 @@ function E.PlayMageReboot(entry)
  s.host:Show()
  if s.animate and not s.startedAt then
   s.startedAt=GetTime()
-  if not s.testHover then s.hover:Play(false,s.elapsed%6)end
+  if not s.canvasHover then s.hover:Play(false,s.elapsed%6)end
  end
 end
 function E.UpdateMageReboot(entry,c)
@@ -50,8 +51,8 @@ function E.UpdateMageReboot(entry,c)
   s={host=host,texture=texture,elapsed=0};entry.mageReboot=s
  else pause(s) end
  -- Native segmented art rewrites child anchors and UVs independently during the
- -- hover. Keep the Translation clock on an empty sibling and move all paint via
- -- the same ordinary frame anchor as the effects. Other artwork uses its host.
+ -- hover. Move all segmented paint and effects through one canvas; keep the
+ -- native group off the paint when switching between artwork modes.
  local shared=not Desktop and E.GetCustomEffectCanvas and
   (entry.crestTest or c.art=="mageArcane" and E.ArcaneFloatData)
  if shared and not s.clockMotion then
@@ -60,6 +61,7 @@ function E.UpdateMageReboot(entry,c)
   s.clockMotion=motion(clock)
  elseif not shared and not s.hostMotion then s.hostMotion=motion(s.host) end
  local selected=shared and s.clockMotion or s.hostMotion
+ s.canvasHover=not not shared
  s.hover,s.legs=selected.group,selected.legs
  if entry.artworkPhase then s.elapsed=entry.artworkPhase elseif s.art~=c.art then s.elapsed=0 end
  s.art=c.art;s.enabled=true;s.animate=c.effects~=false;s.testHover=entry.crestTest

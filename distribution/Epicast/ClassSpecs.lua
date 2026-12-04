@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("ClassSpecs.lua",function(...)
+local Desktop
 local _,E=...
 -- Stable authoring banks for all nine Forever classes.
 E.ClassOrder={"DRUID","HUNTER","MAGE","PALADIN","PRIEST","ROGUE","SHAMAN","WARLOCK","WARRIOR"}

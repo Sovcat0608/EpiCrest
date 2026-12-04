@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Epicast - Druid
 ## Notes: Druid class pack for Epicast.
-## Version: 0.1.0-beta.20
+## Version: 0.1.0-beta.21
 ## Dependencies: Epicast
 ## X-Epicast-Pack: DRUID
 ## IconTexture: Interface\AddOns\Epicast_Druid\Media\DruidRestorationIcon.png

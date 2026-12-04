@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("CrestWarmup.lua",function(...)
+local Desktop
 local _, E = ...
 if E.QueueCrestWarmup then return end
 

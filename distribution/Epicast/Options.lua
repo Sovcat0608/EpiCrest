@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("Options.lua",function(...)
+local Desktop
 local _,E=...
 local WIDTH,HEIGHT=840,632
 local WHITE="Interface\\Buttons\\WHITE8X8"

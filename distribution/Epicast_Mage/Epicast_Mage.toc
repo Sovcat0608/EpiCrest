@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Epicast - Mage
 ## Notes: Mage class pack for Epicast.
-## Version: 0.1.0-beta.20
+## Version: 0.1.0-beta.21
 ## Dependencies: Epicast
 ## X-Epicast-Pack: MAGE
 ## IconTexture: Interface\AddOns\Epicast_Mage\Media\MageRebootArcaneIcon.png

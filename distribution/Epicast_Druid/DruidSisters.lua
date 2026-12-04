@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("DruidSisters.lua",function(...)
+local Desktop
 local _,E=...
 local prefix="Interface\\AddOns\\Epicast_Druid\\Media\\"
 E.DruidArtworkDesaturation=0.07
@@ -31,7 +32,7 @@ function E.PlayDruidSisters(entry)
  s.host:Show()
  if s.animate and not s.startedAt then
   s.startedAt=GetTime()
-  if not s.testHover then s.hover:Play(false,s.elapsed%6)end
+  if not s.canvasHover then s.hover:Play(false,s.elapsed%6)end
  end
  if s.restorationIdle then E.PlayRestorationIdle(s)end
 end
@@ -51,12 +52,15 @@ function E.UpdateDruidSisters(entry,c)
  pause(s)
  if entry.artworkPhase then s.elapsed=entry.artworkPhase elseif s.art~=c.art then s.elapsed=0 end
  s.art=c.art;s.enabled=true;s.animate=c.effects~=false;s.testHover=entry.crestTest
+ -- The live segmented crest and its spell materials must share one moving frame.
+ local segmented=E.UseRestorationSegments and E.UseRestorationSegments(entry,c)
+ s.canvasHover=not Desktop and E.GetCustomEffectCanvas and (s.testHover or segmented) or false
  local width=entry.art:GetWidth()*.72;local height=width*4/3
  local amplitude=s.animate and height*.012 or 0
  local size,uv=sampleSize(entry,width,art);s.textureSize=size
  s.host:SetSize(width,height);s.host:SetFrameLevel(entry.frame:GetFrameLevel()+4);s.host:SetAlpha(entry.alpha)
  s.host:ClearAllPoints()
- if s.testHover then
+ if s.canvasHover then
   s.host:SetPoint("CENTER",E.GetCustomEffectCanvas(entry,width,height),"CENTER",0,0)
  else
   s.host:SetPoint("CENTER",entry.art,"CENTER",0,30*entry.art:GetWidth()/225-amplitude)
@@ -65,7 +69,6 @@ function E.UpdateDruidSisters(entry,c)
  s.texture:ClearAllPoints();s.texture:SetPoint("CENTER",s.host,"CENTER",0,0);s.texture:SetTexCoord(E.UV(uv,c.flip))
  s.legs[1]:SetOffset(0,amplitude*2);s.legs[2]:SetOffset(0,-amplitude*2)
  if E.ConfigureRestorationIdle then
-  local segmented=E.UseRestorationSegments and E.UseRestorationSegments(entry,c)
   E.ConfigureRestorationIdle(s,c.art=="druidRestoration" and not segmented and size or nil,c.flip,segmented)
  end
  E.PlayDruidSisters(entry)

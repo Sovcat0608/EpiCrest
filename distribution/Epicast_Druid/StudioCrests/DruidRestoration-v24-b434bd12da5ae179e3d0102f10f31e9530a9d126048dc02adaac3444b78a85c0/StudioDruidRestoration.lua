@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("@delivery",function(...)
+local Desktop
 do
 local function loadRestorationRenderer(...)
 local _, E = ...

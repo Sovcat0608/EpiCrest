@@ -1,3 +1,4 @@
+local Desktop
 local addonName,E=...
 local defaultDeveloperMode=false
 E.instances={spells={},resources={}};E.editorSet="spells";E.editorSide=nil

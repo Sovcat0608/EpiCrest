@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("@delivery",function(...)
+local Desktop
 local _, E = ...
 -- Expand the offline-validated artwork metadata only when Arcane is selected.
 local function unpackArtwork(bytes)

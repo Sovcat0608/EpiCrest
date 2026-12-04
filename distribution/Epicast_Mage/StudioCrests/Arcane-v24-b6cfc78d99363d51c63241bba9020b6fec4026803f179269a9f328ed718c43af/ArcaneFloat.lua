@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("@delivery",function(...)
+local Desktop
 local addon,E=...
 local function install(...)
 -- Native FrameXML segment hosts use the same sinusoidal lift as RestorationSegments.lua.

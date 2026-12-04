@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("CooldownBuffs.lua",function(...)
+local Desktop
 local _,E=...
 -- Read-only bridge to Forever's native tracked-buff viewers. Never inspect aura
 -- instances, hook native updates, or treat a visible icon as an active proc.
@@ -123,66 +124,98 @@ local function describe(value)
     if type(value)=="number" or type(value)=="boolean" then return tostring(value) end
     return "unknown"
 end
-function E.ReadCooldownBuff(detailed,profileKey)
-    local profile
-    for _,candidate in ipairs(profiles)do if candidate.key==(profileKey or "barrage")then profile=candidate;break end end
-    if not profile then return nil,"unavailable",{} end
-    local result,reason,conflict=nil,"unavailable",false
-    local reports={}
-    local function note(status)
-        if (priority[status] or 0)>(priority[reason] or 0) then reason=status end
+local viewers = {"BuffIconCooldownViewer", "BuffBarCooldownViewer"}
+
+local function recordItem(report, id, info, source, profile, matched, status)
+    local spells = {}
+    for _,key in ipairs({"spellID","overrideSpellID","overrideTooltipSpellID"}) do
+        spells[#spells+1] = describe(field(info,key))
     end
-    for _,key in ipairs({"BuffIconCooldownViewer","BuffBarCooldownViewer"}) do
-        local viewer=field(_G,key)
-        local visible,status=method(viewer,"IsVisible")
-        local report={name=key,visible=describe(visible),status=status,count=0,matches=0,items={}}
-        reports[#reports+1]=report
-        local function scan(accept)
-            local children,childStatus=items(viewer);report.discovery=childStatus
-            if type(children)~="table" then if accept then note(childStatus)end;report.status=childStatus;return end
-            local rowResult,rowConflict,rowReason=nil,false,"untracked"
-            for _,item in ipairs(children)do
-                report.count=report.count+1
-                local matched,itemStatus,id,info,source=identify(item,profile)
-                local value
-                if matched then
-                    report.matches=report.matches+1
-                    value,itemStatus=readActive(item)
-                    if type(value)=="boolean" then
-                        if rowResult~=nil and rowResult~=value then rowConflict=true end
-                        rowResult=value
-                        if accept then
-                            if result~=nil and result~=value then conflict=true end
-                            result=value
-                        end
-                    end
-                elseif matched==false then itemStatus="untracked" end
-                if (priority[itemStatus]or 0)>(priority[rowReason]or 0)then rowReason=itemStatus end
-                if accept and value==nil then note(itemStatus)end
-                if detailed and id~=nil then
-                    local spells={}
-                    for _,fieldKey in ipairs({"spellID","overrideSpellID","overrideTooltipSpellID"})do spells[#spells+1]=describe(field(info,fieldKey))end
-                    local linked=field(info,"linkedSpellIDs")
-                    if type(linked)=="table" then for _,spell in ipairs(linked)do if #spells<16 then spells[#spells+1]=describe(spell)end end end
-                    report.items[#report.items+1]=string.format("id=%s spells=%s selfAura=%s metadata=%s %s=%s state=%s",
-                        describe(id),table.concat(spells,"/"),describe(field(info,"selfAura")),source or"none",profile.key,tostring(matched==true),itemStatus)
-                end
-            end
-            report.status=rowConflict and"conflict"or(rowResult~=nil and(rowResult and"active"or"inactive")or rowReason)
-            if accept then note(rowReason)end
+    local linked = field(info,"linkedSpellIDs")
+    if type(linked) == "table" then
+        for _,spell in ipairs(linked) do
+            if #spells >= 16 then break end
+            spells[#spells+1] = describe(spell)
         end
-        if visible==true then
-            local editing,editStatus=method(viewer,"IsEditing")
-            if editing==true then note("preview");report.status="preview"
-            elseif editStatus=="restricted" or editStatus=="error" then note(editStatus);report.status=editStatus
-            else scan(true)end
-        elseif visible==false then
-            note("hidden");if detailed then scan(false)end;report.status="hidden"
-        else note(status);report.status=status end
     end
-    if conflict then return nil,"conflict",reports end
-    if result~=nil then return result,result and "active" or "inactive",reports end
-    return nil,reason,reports
+    report.items[#report.items+1] = string.format("id=%s spells=%s selfAura=%s metadata=%s %s=%s state=%s",
+        describe(id), table.concat(spells,"/"), describe(field(info,"selfAura")), source or "none",
+        profile.key, tostring(matched==true), status)
+end
+
+local function scanItems(viewer, profile, report)
+    local children, discovery = items(viewer)
+    if report then report.discovery = discovery end
+    if type(children) ~= "table" then return nil, discovery end
+
+    local result, conflict, reason = nil, false, "untracked"
+    for _,item in ipairs(children) do
+        local matched, status, id, info, source = identify(item,profile)
+        if matched then
+            local value
+            value, status = readActive(item)
+            if type(value) == "boolean" then
+                if result ~= nil and result ~= value then conflict = true end
+                result = value
+            end
+        elseif matched == false then
+            status = "untracked"
+        end
+        if (priority[status] or 0) > priority[reason] then reason = status end
+        if report then
+            report.count = report.count + 1
+            if matched then report.matches = report.matches + 1 end
+            if id ~= nil then recordItem(report,id,info,source,profile,matched,status) end
+        end
+    end
+    if conflict then return nil, "conflict" end
+    if result ~= nil then return result, result and "active" or "inactive" end
+    return nil, reason
+end
+
+local function readViewer(viewer, visible, status, profile, report)
+    if visible == false then
+        -- Hidden viewers are inspected only for the explicit diagnostic report.
+        if report then scanItems(viewer,profile,report) end
+        return nil, "hidden"
+    end
+    if visible ~= true then return nil, status end
+    local editing, editStatus = method(viewer,"IsEditing")
+    if editing == true then return nil, "preview" end
+    if editStatus == "restricted" or editStatus == "error" then return nil, editStatus end
+    return scanItems(viewer,profile,report)
+end
+
+function E.ReadCooldownBuff(detailed,profileKey)
+    local reports = detailed and {} or nil
+    local profile
+    for _,candidate in ipairs(profiles) do
+        if candidate.key == (profileKey or "barrage") then profile = candidate; break end
+    end
+    if not profile then return nil, "unavailable", reports end
+
+    local result, reason, conflict = nil, "unavailable", false
+    for _,key in ipairs(viewers) do
+        local viewer = field(_G,key)
+        local visible, status = method(viewer,"IsVisible")
+        local report
+        if reports then
+            report = {name=key,visible=describe(visible),count=0,matches=0,items={}}
+            reports[#reports+1] = report
+        end
+        local value, state = readViewer(viewer,visible,status,profile,report)
+        if report then report.status = state end
+        if state == "conflict" then conflict = true end
+        if value ~= nil then
+            if result ~= nil and result ~= value then conflict = true end
+            result = value
+        elseif (priority[state] or 0) > priority[reason] then
+            reason = state
+        end
+    end
+    if conflict then return nil, "conflict", reports end
+    if result ~= nil then return result, result and "active" or "inactive", reports end
+    return nil, reason, reports
 end
 function E.PrintCooldownBuffStatus(keys)
     keys=keys or {barrage=true}

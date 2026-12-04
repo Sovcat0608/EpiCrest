@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("@delivery",function(...)
+local Desktop
 local _, E = ...
 local P={
 {"StudioDruidRestorationSize192Page0.png",2048,2048},

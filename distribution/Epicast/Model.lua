@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("Model.lua",function(...)
+local Desktop
 local _,E=...
 E.schemaVersion=6
 E.LegacyMageArtworks={arcaneTome=true,arcaneScroll=true}

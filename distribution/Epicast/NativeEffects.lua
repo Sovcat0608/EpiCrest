@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("NativeEffects.lua",function(...)
+local Desktop
 local _,E=...
 local baseHalfFovTangent = 3/8
 local renderPadding = 96 -- UI units per side, within a 90-degree field of view

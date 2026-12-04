@@ -1,6 +1,7 @@
 local _, pack = ...
 if pack.QueueClassModule then
 pack.QueueClassModule("@delivery",function(...)
+local Desktop
 local _, E = ...
 local media = "Interface\\AddOns\\Epicast_Druid\\StudioCrests\\DruidBalance-v24-1bd2290f4b636d3e1e3d195a9af945ab57406a8f7959ee121fad8246e9f15239\\"
 local seals = E.BalanceSealAtlases

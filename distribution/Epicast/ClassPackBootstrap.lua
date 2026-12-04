@@ -40,7 +40,7 @@ end
 E.QueueClassModule = add
 function E.HasClassPack(class) return packs[class] == true end
 function Epicast_RegisterClassPack(name, class, api, version)
-    if version ~= "0.1.0-beta.20" then
+    if version ~= "0.1.0-beta.21" then
         print("|cffffcc00Epicast:|r " .. name .. " needs core from the same build.")
         return nil
     end
